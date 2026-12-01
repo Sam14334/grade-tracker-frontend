@@ -34,9 +34,9 @@ metrics.querySelectorAll('dd').forEach((value, index) => {
 });
 
 const cardStyle = isStudent ? 'rounded-3xl' : 'rounded-xl';
-const actionStyle = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold';
-const neutralAction = actionStyle + ' bg-stone-100 text-stone-700 hover:bg-stone-200';
-const viewAction = actionStyle + ' bg-maroon-50 text-maroon-900 hover:bg-maroon-100';
+const actionStyle = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-maroon-700 focus-visible:ring-offset-2';
+const neutralAction = actionStyle + ' bg-stone-100 text-stone-700 hover:bg-stone-200 active:bg-stone-300';
+const viewAction = actionStyle + ' bg-maroon-50 text-maroon-900 hover:bg-maroon-100 active:bg-maroon-200';
 const recordLabel = isStudent ? 'course' : 'section';
 
 function renderRecordTable(term, showActions = false) {
@@ -80,7 +80,7 @@ records.innerHTML = sampleSemesters.map((term, index) => `
         <div class="flex flex-wrap items-center justify-between gap-3 p-4">
             <div>
                 <h2>
-                    <button type="button" data-archive-action="toggle" aria-expanded="${index === 0}" aria-controls="archive-term-${index}" class="group inline-flex items-center gap-2 text-left font-bold text-slate-900 hover:text-maroon-900">
+                    <button type="button" data-archive-action="toggle" aria-expanded="${index === 0}" aria-controls="archive-term-${index}" class="group inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-left font-bold text-slate-900 transition-colors hover:text-maroon-900 aria-expanded:bg-maroon-50 aria-expanded:text-maroon-900 active:bg-maroon-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-maroon-700 focus-visible:ring-offset-2">
                         ${term.title}
                         <i class="fa-solid fa-chevron-down text-xs text-maroon-800 group-aria-expanded:rotate-180" aria-hidden="true"></i>
                     </button>
