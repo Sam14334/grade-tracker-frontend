@@ -1,7 +1,9 @@
 const periodLabels = { midterms: 'Midterms', finals: 'Finals' };
 const SCHOLARSHIP_DEFAULT_CUTOFF = 2.00;
+const studentTabs = ['dashboard', 'grades', 'templates', 'archive'];
 
 let dashboardData = null;
+let semesterArchive;
 let studentGradesData = [];
 let targetGwaGoal = null;
 let gwaGoalStorageKey = '';
@@ -11,6 +13,7 @@ let trendChartResizeTimer = null;
 let trendChartResizeListenerAttached = false;
 
 document.addEventListener("DOMContentLoaded", bootstrapStudentDashboard);
+window.addEventListener('popstate', () => switchTab(window.location.hash.slice(1) || 'dashboard', false));
 
 function isValidStudentAnalytics(analytics) {
     return analytics !== null && typeof analytics === 'object' &&
@@ -26,6 +29,7 @@ function isValidStudentAnalytics(analytics) {
 }
 
 async function bootstrapStudentDashboard() {
+    switchTab(window.location.hash.slice(1) || 'dashboard', false);
     try {
         const session = await API.session();
         if (!session.authenticated) {
@@ -34,26 +38,20 @@ async function bootstrapStudentDashboard() {
         }
         const professor = session.user.roleId === 2 || session.user.role.toLowerCase() === 'professor';
         if (professor) {
-            window.location.replace('professor_dashboard.html');
+            window.location.replace('professor_dashboard.html' + (window.location.hash === '#archive' ? '#archive' : ''));
             return;
         }
 
-        const data = await API.get('/student/dashboard');
-        if (!isValidStudentAnalytics(data.analytics)) {
-            throw new Error('The dashboard returned invalid analytics data. Please reload and try again.');
-        }
-        API.setCsrfToken(data.csrfToken);
-        dashboardData = data;
-        window.studentDashboardData = {
-            userId: data.user.userId,
-            csrfToken: data.csrfToken,
-            targetGrades: data.targetGrades,
-            gradeScale: data.gradeScale,
-            gradeScalePairs: data.gradeScalePairs,
-            enrolledCourses: data.courses
-        };
-
-        initStudentDashboard(data);
+        semesterArchive = initializeSemesterArchive('student', async () => {
+            await dashboardReady;
+            await loadStudentDashboardData();
+            renderEnrolledTemplates();
+            recalculateGradesAndStats(false);
+            emitRbaContext();
+        });
+        if (window.location.hash === '#archive') semesterArchive.show();
+        const dashboardReady = loadStudentDashboardData().then(initStudentDashboard);
+        await dashboardReady;
     } catch (error) {
         if (error.status === 401) {
             window.location.replace('index.html');
@@ -61,6 +59,40 @@ async function bootstrapStudentDashboard() {
         }
         showStudentAlert(error.message, 'error');
     }
+}
+
+async function loadStudentDashboardData() {
+    const data = await API.get('/student/dashboard');
+    if (!isValidStudentAnalytics(data.analytics) || !Array.isArray(data.courses)) {
+        throw new Error('The dashboard returned invalid data. Please reload this page.');
+    }
+    API.setCsrfToken(data.csrfToken);
+    dashboardData = data;
+    window.studentDashboardData = {
+        userId: data.user.userId,
+        csrfToken: data.csrfToken,
+        targetGrades: data.targetGrades,
+        gradeScale: data.gradeScale,
+        gradeScalePairs: data.gradeScalePairs,
+        enrolledCourses: data.courses
+    };
+
+    const temporaryRows = studentGradesData.filter(course => !course.enrollmentId);
+    studentGradesData = data.courses.map(course => ({
+        id: course.templateId,
+        enrollmentId: course.enrollmentId,
+        subject: course.code,
+        title: course.title,
+        grade: course.grade ?? null,
+        percentage: course.percentage ?? null,
+        gradedWeight: course.gradedWeight ?? 0,
+        gradeStatus: course.gradeStatus ?? 'Incomplete',
+        target: course.target,
+        units: course.units,
+        isTermArchived: course.isTermArchived === true
+    }));
+    studentGradesData.push(...temporaryRows);
+    return data;
 }
 
 function initStudentDashboard(data) {
@@ -80,20 +112,6 @@ function initStudentDashboard(data) {
     } catch {
         // The dashboard still works when browser storage is disabled.
     }
-
-    studentGradesData = data.courses.map(course => ({
-        id: course.templateId,
-        enrollmentId: course.enrollmentId,
-        subject: course.code,
-        title: course.title,
-        grade: course.grade ?? null,
-        percentage: course.percentage ?? null,
-        gradedWeight: course.gradedWeight ?? 0,
-        gradeStatus: course.gradeStatus ?? 'Incomplete',
-        target: course.target,
-        units: course.units,
-        isTermArchived: course.isTermArchived === true
-    }));
 
     const goalInput = document.getElementById('thresholdSettingInput');
     if (targetGwaGoal !== null) goalInput.value = targetGwaGoal.toFixed(2);
@@ -132,14 +150,11 @@ function initStudentDashboard(data) {
         tabHint = 'grades';
     }
 
-    if (['#templates', '#grades', '#dashboard'].includes(window.location.hash)) {
-        switchTab(window.location.hash.slice(1));
-    } else if (tabHint) {
-        switchTab(tabHint);
-    }
-
     if (tabHint) {
-        window.history.replaceState({}, document.title, window.location.pathname + '#' + tabHint);
+        const hashTab = window.location.hash.slice(1);
+        const tab = studentTabs.includes(hashTab) ? hashTab : tabHint;
+        switchTab(tab, false);
+        window.history.replaceState({}, document.title, window.location.pathname + '#' + tab);
     }
 
     emitRbaContext();
@@ -378,25 +393,29 @@ function renderEnrolledTemplates() {
     });
 }
 
-function switchTab(tabId) {
-    ['dashboard', 'grades', 'templates'].forEach(id => {
-        const el = document.getElementById(`tab-content-${id}`);
-        if (el) el.classList.add('hidden');
+function switchTab(tabId, updateHistory = true) {
+    if (!studentTabs.includes(tabId)) return;
 
-        const btn = document.getElementById(`nav-${id}`);
-        if (btn) {
-            btn.className = "w-full text-left px-4 py-3 rounded-xl font-medium text-xs text-stone-700 hover:bg-stone-200/60 transition flex items-center space-x-3 cursor-pointer";
-        }
+    studentTabs.forEach(id => {
+        const active = id === tabId;
+        document.getElementById(`tab-content-${id}`).classList.toggle('hidden', !active);
+        const desktopButton = document.getElementById(`nav-${id}`);
+        const mobileButton = document.getElementById(`mobile-${id}`);
+        desktopButton.className = active
+            ? 'w-full text-left px-4 py-3 rounded-xl font-bold text-xs flex items-center space-x-3 bg-maroon-100 text-maroon-900 border border-maroon-200 cursor-pointer'
+            : 'w-full text-left px-4 py-3 rounded-xl font-medium text-xs text-stone-700 hover:bg-stone-200/60 transition flex items-center space-x-3 cursor-pointer';
+        mobileButton.className =
+            `flex-1 rounded-xl px-3 py-2 text-xs font-bold ${active ? 'bg-maroon-900 text-white' : 'bg-stone-200 text-stone-700'}`;
+        desktopButton.setAttribute('aria-current', active ? 'location' : 'false');
+        mobileButton.setAttribute('aria-current', active ? 'location' : 'false');
     });
 
-    const tab = document.getElementById(`tab-content-${tabId}`);
-    if (!tab) return;
-    tab.classList.remove('hidden');
-
-    const activeBtn = document.getElementById(`nav-${tabId}`);
-    if (activeBtn) {
-        activeBtn.className = "w-full text-left px-4 py-3 rounded-xl font-bold text-xs flex items-center space-x-3 bg-maroon-100 text-maroon-900 border border-maroon-200 cursor-pointer";
+    if (updateHistory && window.location.hash !== `#${tabId}`) {
+        window.history.pushState({}, document.title, `#${tabId}`);
     }
+
+    if (tabId === 'archive') semesterArchive?.show();
+    else semesterArchive?.hide();
 
     if (tabId === 'dashboard') {
         renderStudentTrendChart();
@@ -415,10 +434,12 @@ function scheduleTrendChart() {
         google.charts.load('current', { 'packages': ['corechart'] });
         google.charts.setOnLoadCallback(() => {
             if (!trendChartResizeListenerAttached) {
-                window.addEventListener('resize', () => {
+                const redrawTrendChart = () => {
                     window.clearTimeout(trendChartResizeTimer);
                     trendChartResizeTimer = window.setTimeout(renderStudentTrendChart, 150);
-                }, { passive: true });
+                };
+                window.addEventListener('resize', redrawTrendChart, { passive: true });
+                document.addEventListener('sidebar:toggle', redrawTrendChart);
                 trendChartResizeListenerAttached = true;
             }
             renderStudentTrendChart();
@@ -552,7 +573,7 @@ function renderGradesTable() {
         const tr = document.createElement('tr');
         const courseUrl = `course_scores.html?enrollment_id=${item.enrollmentId}`;
         let percentageText = '';
-        if (item.percentage !== null) {
+        if (Number.isFinite(item.percentage)) {
             percentageText = `${item.percentage.toFixed(2)}%`;
             if (item.gradeStatus === 'In Progress') {
                 percentageText += ' earned so far';
@@ -688,7 +709,7 @@ async function logoutStudent() {
 
 function renderStudentTrendChart() {
     const chartElement = document.getElementById('student_trend_chart');
-    if (!chartElement) return;
+    if (!chartElement || !dashboardData) return;
 
     renderStudentAnalyticsSummary();
 
