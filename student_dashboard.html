@@ -4,14 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Academic Grade Tracker - Interactive Dashboard</title>
-    <link rel="stylesheet" href="css/tailwind-app.css?v=20261204-1">
+    <link rel="stylesheet" href="css/tailwind-app.css?v=20261204-3">
     <link rel="stylesheet" href="css/diagnostics.css?v=20261204-3">
     <link rel="stylesheet" href="css/scholarship-risk.css?v=20261204-1">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
-    <link rel="stylesheet" href="css/app.css">
-    <link rel="stylesheet" href="css/sidebar.css?v=20261204-6">
+    <link rel="stylesheet" href="css/app.css?v=20261204-4">
+    <link rel="stylesheet" href="css/sidebar.css?v=20261204-7">
+    <link rel="stylesheet" href="css/dashboard-typography.css?v=20261204-1">
     <script defer src="js/sidebar.js?v=20261204-5"></script>
 </head>
 <body class="bg-[#f8f6f2] text-slate-800 font-sans min-h-screen flex flex-col antialiased">
@@ -95,7 +96,7 @@
 
             <div id="tab-content-dashboard" class="space-y-6">
 
-                <div id="ruleDiagnosticBox" class="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-2xl flex items-start space-x-3 shadow-sm transition-all duration-300">
+                <div id="ruleDiagnosticBox" class="bg-white border border-stone-200 p-4 rounded-2xl flex items-start space-x-3 transition-all duration-300">
                     <i class="fa-solid fa-award text-amber-600 text-lg mt-0.5"></i>
                     <div class="text-xs text-amber-900 space-y-1 w-full">
                         <div class="flex items-center justify-between">
@@ -120,7 +121,13 @@
                             </h3>
                             <p class="mt-1 text-xs text-stone-500">Compare saved subject grades with your targets. Lower grades are better.</p>
                         </div>
-                        <span class="text-[10px] font-semibold text-stone-400 sm:pt-1">Uses saved course data</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-[10px] font-semibold text-stone-400">Uses saved course data</span>
+                            <button type="button" id="expandStudentChartButton" aria-haspopup="dialog" aria-controls="studentChartDialog" disabled class="inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50">
+                                <i class="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i>
+                                <span>Expand chart</span>
+                            </button>
+                        </div>
                     </div>
 
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Grade summary">
@@ -159,45 +166,45 @@
             </div>
 
             <div id="tab-content-grades" class="hidden space-y-6">
-                <div class="bg-white p-6 rounded-3xl border border-stone-200 shadow-sm space-y-4">
-                    <div class="flex items-center justify-between">
+                <div class="bg-white p-3 sm:p-4 rounded-xl border border-stone-200 shadow-sm space-y-3">
+                    <div class="flex flex-col gap-3">
                         <div>
-                            <h3 class="font-bold text-slate-800 text-lg">Input & Calculate Subject Grades</h3>
+                            <h3 class="text-sm font-extrabold text-slate-800"><i class="fa-solid fa-award text-maroon-800 mr-1.5"></i>Input & Calculate Subject Grades</h3>
                             <p class="text-xs text-stone-500">Click a course to enter component scores. Target grades save when changed and are used by the exam predictor. Courses with pending exams or missing coursework are excluded from GWA; manually added rows last until you reload.</p>
                         </div>
-                        <button onclick="recalculateGradesAndStats()" class="px-5 py-2.5 bg-maroon-900 hover:bg-maroon-800 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center space-x-2">
+                        <button onclick="recalculateGradesAndStats()" class="self-start px-3 py-1.5 bg-maroon-900 hover:bg-maroon-800 text-white font-bold text-xs rounded-lg shadow-sm transition flex items-center space-x-2">
                             <i class="fa-solid fa-rotate"></i>
                             <span>Update Statistics</span>
                         </button>
                     </div>
 
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse text-xs">
+                    <div class="overflow-x-auto rounded-lg border border-stone-200">
+                        <table class="student-grade-table w-full min-w-[900px] border-collapse text-left text-xs">
                             <thead>
-                                <tr class="bg-stone-100 text-stone-600 font-bold border-b border-stone-200">
-                                    <th class="p-3">Course Code</th>
-                                    <th class="p-3">Course Title</th>
-                                    <th class="p-3">Units</th>
-                                    <th class="p-3">Grade Scale (1.00 - 5.00)</th>
-                                    <th class="p-3">Target Grade (1.00 - 3.00)</th>
-                                    <th class="p-3">Status Diagnostic</th>
-                                    <th class="p-3 text-center">Action</th>
+                                <tr class="border-b border-stone-200 bg-stone-50 text-[11px] font-bold uppercase tracking-wide text-stone-600">
+                                    <th scope="col" class="p-3">Course Code</th>
+                                    <th scope="col" class="p-3">Course Title</th>
+                                    <th scope="col" class="p-3">Units</th>
+                                    <th scope="col" class="p-3">Grade Scale (1.00 - 5.00)</th>
+                                    <th scope="col" class="p-3">Target Grade (1.00 - 3.00)</th>
+                                    <th scope="col" class="p-3">Status Diagnostic</th>
+                                    <th scope="col" class="p-3 text-center">Action</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-stone-200 text-slate-700" id="gradeInputTableBody">
+                            <tbody class="divide-y divide-stone-100 text-slate-700" id="gradeInputTableBody">
                             </tbody>
                         </table>
                     </div>
 
                     <div class="p-4 bg-stone-50 rounded-2xl border border-stone-200 flex flex-wrap items-center justify-between gap-4">
-                        <div class="flex space-x-6 text-xs">
-                            <div>
+                        <div class="flex flex-wrap items-baseline gap-x-6 gap-y-2 text-xs">
+                            <div class="flex items-baseline gap-1">
                                 <span class="text-stone-500 font-medium">Total Units:</span>
-                                <span class="font-bold text-slate-800 ml-1" id="totalUnitsDisplay">0.0</span>
+                                <span class="font-bold text-slate-800" id="totalUnitsDisplay">0.0</span>
                             </div>
-                            <div>
+                            <div class="flex items-baseline gap-1">
                                 <span class="text-stone-500 font-medium">Calculated GWA:</span>
-                                <span class="font-black text-maroon-900 ml-1 text-sm" id="calcGwaVal">--</span>
+                                <span class="font-black text-maroon-900" id="calcGwaVal">--</span>
                             </div>
                         </div>
 
@@ -225,7 +232,7 @@
 
                 <div class="space-y-4">
                     <h3 class="font-bold text-slate-800 text-base">Enrolled Professor Templates</h3>
-                    <div class="space-y-3" id="enrolledTemplatesList"></div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4" id="enrolledTemplatesList"></div>
                 </div>
             </div>
 
@@ -345,10 +352,26 @@
         </div>
     </dialog>
 
+    <dialog id="studentChartDialog" class="student-chart-dialog" aria-labelledby="studentChartDialogTitle">
+        <div class="student-chart-dialog__content">
+            <header class="student-chart-dialog__header">
+                <div>
+                    <p class="student-chart-dialog__eyebrow">Student analytics</p>
+                    <h2 id="studentChartDialogTitle">Subject GWA Analytics</h2>
+                    <p>Compare your saved subject grades with your targets. Lower grades are better.</p>
+                </div>
+                <button type="button" id="closeStudentChartDialog" class="student-chart-dialog__close" aria-label="Close expanded chart" autofocus>
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+            <div id="student_trend_chart_expanded" class="student-chart-dialog__chart" role="img" aria-label="Expanded chart comparing current subject grades with target grades"></div>
+        </div>
+    </dialog>
+
     <script src="js/config.js"></script>
     <script src="js/api.js"></script>
     <script src="js/archive/semester-archive.js?v=20261204-3"></script>
-    <script src="js/student-dashboard.js?v=20261204-4"></script>
+    <script src="js/student-dashboard.js?v=20261204-11"></script>
     <script type="module" src="js/rba/student-dashboard.js?v=20261204-3"></script>
 </body>
 </html>
