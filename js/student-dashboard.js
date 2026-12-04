@@ -1,9 +1,12 @@
 const periodLabels = { midterms: 'Midterms', finals: 'Finals' };
+const SCHOLARSHIP_DEFAULT_CUTOFF = 2.00;
 
 let dashboardData = null;
 let studentGradesData = [];
 let targetGwaGoal = null;
 let gwaGoalStorageKey = '';
+let scholarshipRiskSessionKey = '';
+let scholarshipRiskReviewEnrollmentId = null;
 let trendChartResizeTimer = null;
 let trendChartResizeListenerAttached = false;
 
@@ -140,6 +143,167 @@ function initStudentDashboard(data) {
     }
 
     emitRbaContext();
+    initializeScholarshipRiskAlert(data.user.userId);
+}
+
+function initializeScholarshipRiskAlert(userId) {
+    const dialog = document.getElementById('scholarshipRiskDialog');
+    const openButton = document.getElementById('scholarshipRiskButton');
+    const dontShowCheckbox = document.getElementById('scholarshipRiskDontShow');
+    const storageStatus = document.getElementById('scholarshipRiskStorageStatus');
+    const preferenceKey = `scholarshipRiskAlert:noAutoShow:${userId}`;
+    scholarshipRiskSessionKey = `scholarshipRiskAlert:shown:${userId}`;
+
+    if (!dialog || !openButton || !dontShowCheckbox) return;
+
+    const openDialog = () => {
+        updateScholarshipRiskAlert();
+        if (!dialog.open) dialog.showModal();
+    };
+
+    openButton.addEventListener('click', openDialog);
+    document.getElementById('scholarshipRiskClose').addEventListener('click', () => dialog.close());
+    document.getElementById('scholarshipRiskDismiss').addEventListener('click', () => dialog.close());
+    document.getElementById('scholarshipRiskReview').addEventListener('click', () => {
+        dialog.close();
+        if (scholarshipRiskReviewEnrollmentId !== null) {
+            window.location.href = `course_scores.html?enrollment_id=${encodeURIComponent(scholarshipRiskReviewEnrollmentId)}`;
+            return;
+        }
+        switchTab('grades');
+    });
+    dialog.addEventListener('click', event => {
+        if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener('close', () => openButton.focus());
+
+    let dontShowAgain = false;
+    try {
+        dontShowAgain = localStorage.getItem(preferenceKey) === 'true';
+    } catch (error) {
+        console.warn('Could not read the scholarship alert preference.', error);
+    }
+    dontShowCheckbox.checked = dontShowAgain;
+    dontShowCheckbox.addEventListener('change', () => {
+        try {
+            if (dontShowCheckbox.checked) localStorage.setItem(preferenceKey, 'true');
+            else localStorage.removeItem(preferenceKey);
+            storageStatus.hidden = true;
+        } catch (error) {
+            console.error('Could not save the scholarship alert preference.', error);
+            dontShowCheckbox.checked = !dontShowCheckbox.checked;
+            storageStatus.textContent = 'This browser could not save your preference. The alert may appear again after login.';
+            storageStatus.hidden = false;
+        }
+    });
+
+    updateScholarshipRiskAlert();
+
+    let alreadyShownThisSession = false;
+    try {
+        alreadyShownThisSession = sessionStorage.getItem(scholarshipRiskSessionKey) === 'true';
+    } catch (error) {
+        console.warn('Could not read the scholarship alert session state.', error);
+    }
+
+    if (!dontShowAgain && !alreadyShownThisSession) {
+        try {
+            sessionStorage.setItem(scholarshipRiskSessionKey, 'true');
+        } catch (error) {
+            console.warn('Could not save the scholarship alert session state.', error);
+        }
+        window.setTimeout(openDialog, 250);
+    }
+}
+
+function updateScholarshipRiskAlert() {
+    if (!dashboardData) return;
+
+    const dialog = document.getElementById('scholarshipRiskDialog');
+    if (!dialog) return;
+
+    const cutoff = targetGwaGoal ?? SCHOLARSHIP_DEFAULT_CUTOFF;
+    const gradedCourses = dashboardData.courses.filter(course => Number.isFinite(course.grade));
+    const currentGwa = dashboardData.analytics.currentGwa;
+    const isAtRisk = currentGwa !== null && currentGwa > cutoff;
+    const badge = document.getElementById('scholarshipRiskBadge');
+
+    dialog.dataset.risk = currentGwa === null ? 'unknown' : isAtRisk ? 'risk' : 'safe';
+    badge.dataset.status = currentGwa === null ? 'neutral' : isAtRisk ? 'risk' : 'safe';
+    badge.textContent = currentGwa === null ? 'NEED SCORES' : isAtRisk ? 'AT RISK' : 'ON TRACK';
+    document.getElementById('scholarshipRiskGwa').textContent = currentGwa === null ? '--' : currentGwa.toFixed(2);
+    document.getElementById('scholarshipRiskCutoff').textContent = `≤ ${cutoff.toFixed(2)}`;
+    document.getElementById('scholarshipRiskCutoffNote').textContent = targetGwaGoal === null
+        ? 'Default cutoff; update your GWA target if needed.'
+        : 'Based on your saved GWA target.';
+    document.getElementById('scholarshipRiskGap').textContent = currentGwa === null
+        ? '--'
+        : `${currentGwa > cutoff ? '+' : ''}${(currentGwa - cutoff).toFixed(2)}`;
+    document.getElementById('scholarshipRiskGapNote').textContent = currentGwa === null
+        ? 'Add course grades to compare'
+        : currentGwa > cutoff ? 'Above cutoff' : currentGwa < cutoff ? 'Below cutoff' : 'At the cutoff';
+    document.getElementById('scholarshipRiskLevel').textContent = currentGwa === null
+        ? 'Need scores'
+        : isAtRisk ? 'High' : 'On track';
+    document.getElementById('scholarshipRiskSubjects').textContent = dashboardData.analytics.finalizedSubjects
+        ? `Based on ${dashboardData.analytics.finalizedSubjects} finalized ${dashboardData.analytics.finalizedSubjects === 1 ? 'subject' : 'subjects'}`
+        : 'No graded courses yet';
+
+    renderScholarshipRiskCourses(gradedCourses, cutoff);
+}
+
+function renderScholarshipRiskCourses(gradedCourses, cutoff) {
+    const list = document.getElementById('scholarshipRiskCourseList');
+    const empty = document.getElementById('scholarshipRiskEmpty');
+    const reviewButton = document.getElementById('scholarshipRiskReview');
+    const rankedCourses = [...gradedCourses]
+        .sort((a, b) => b.grade - a.grade)
+        .slice(0, 3);
+
+    scholarshipRiskReviewEnrollmentId = rankedCourses.find(course =>
+        course.grade > cutoff && Number.isInteger(course.enrollmentId) && course.enrollmentId > 0
+    )?.enrollmentId ?? rankedCourses.find(course =>
+        Number.isInteger(course.enrollmentId) && course.enrollmentId > 0
+    )?.enrollmentId ?? null;
+
+    reviewButton.textContent = scholarshipRiskReviewEnrollmentId === null
+        ? 'Review Scores'
+        : `Review ${rankedCourses.find(course => course.enrollmentId === scholarshipRiskReviewEnrollmentId)?.code ?? 'Course'} Scores`;
+    list.replaceChildren();
+    empty.hidden = rankedCourses.length > 0;
+
+    for (const course of rankedCourses) {
+        const row = document.createElement('article');
+        row.className = 'scholarship-risk-course';
+
+        const details = document.createElement('div');
+        details.className = 'scholarship-risk-course-details';
+        const title = document.createElement('strong');
+        title.textContent = `${course.code || 'Course'}${course.title ? ` · ${course.title}` : ''}`;
+        const component = course.componentResults
+            ?.filter(item => Number.isFinite(Number(item.percentage)))
+            .sort((a, b) => Number(a.percentage) - Number(b.percentage))[0];
+        const gradeDetails = document.createElement('span');
+        gradeDetails.textContent = `${Number.isFinite(course.percentage) ? `${course.percentage.toFixed(1)}% · ` : ''}GWA ${course.grade.toFixed(2)}${component?.name ? ` · Weakest: ${component.name}` : ''}`;
+        details.append(title, gradeDetails);
+        row.append(details);
+
+        const impact = document.createElement('span');
+        impact.className = 'scholarship-risk-course-impact';
+        impact.dataset.status = course.grade > cutoff ? 'risk' : 'watch';
+        impact.textContent = course.grade > cutoff ? 'High Impact' : 'Watch';
+        row.append(impact);
+
+        if (Number.isInteger(course.enrollmentId) && course.enrollmentId > 0) {
+            const link = document.createElement('a');
+            link.href = `course_scores.html?enrollment_id=${encodeURIComponent(course.enrollmentId)}`;
+            link.textContent = 'Open';
+            link.setAttribute('aria-label', `Open scores for ${course.code || 'course'}`);
+            row.append(link);
+        }
+
+        list.append(row);
+    }
 }
 
 function emitRbaContext() {
@@ -357,6 +521,7 @@ function saveSettings() {
     }
 
     recalculateGradesAndStats(false);
+    updateScholarshipRiskAlert();
 
     const statusMsg = document.getElementById('saveStatusMsg');
     if (statusMsg) {
@@ -505,6 +670,14 @@ async function submitEnrollment(event) {
 }
 
 async function logoutStudent() {
+    if (scholarshipRiskSessionKey) {
+        try {
+            sessionStorage.removeItem(scholarshipRiskSessionKey);
+        } catch (error) {
+            console.warn('Could not clear the scholarship alert session state.', error);
+        }
+    }
+
     try {
         await API.post('/auth/logout', {});
     } catch {

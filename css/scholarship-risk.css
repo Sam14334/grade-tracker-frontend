@@ -1,0 +1,370 @@
+.scholarship-risk-dialog {
+  width: min(46rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100vh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #e7e5e4;
+  border-radius: 1rem;
+  color: #1e293b;
+  background: #fff;
+  box-shadow: 0 24px 60px rgb(15 23 42 / 24%);
+}
+
+.scholarship-risk-dialog::backdrop {
+  background: rgb(15 23 42 / 52%);
+  backdrop-filter: blur(2px);
+}
+
+.scholarship-risk-content {
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  padding: 1.25rem;
+}
+
+.scholarship-risk-header,
+.scholarship-risk-heading,
+.scholarship-risk-section-heading,
+.scholarship-risk-footer,
+.scholarship-risk-actions {
+  display: flex;
+  align-items: center;
+}
+
+.scholarship-risk-header,
+.scholarship-risk-section-heading,
+.scholarship-risk-footer {
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.scholarship-risk-heading {
+  gap: .75rem;
+}
+
+.scholarship-risk-heading h2 {
+  display: inline;
+  margin: 0 .5rem 0 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.scholarship-risk-icon {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: .65rem;
+  color: #be123c;
+  background: #fff1f2;
+}
+
+.scholarship-risk-badge {
+  display: inline-block;
+  border-radius: 999px;
+  padding: .2rem .55rem;
+  color: #57534e;
+  background: #f5f5f4;
+  font-size: .625rem;
+  font-weight: 800;
+  vertical-align: .1rem;
+}
+
+.scholarship-risk-badge[data-status="risk"] {
+  color: #be123c;
+  background: #fff1f2;
+}
+
+.scholarship-risk-badge[data-status="safe"] {
+  color: #047857;
+  background: #ecfdf5;
+}
+
+.scholarship-risk-close {
+  border: 0;
+  padding: .35rem;
+  color: #64748b;
+  background: transparent;
+  cursor: pointer;
+}
+
+.scholarship-risk-close:hover {
+  color: #1e293b;
+}
+
+.scholarship-risk-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.25rem;
+  border: 1px solid #f1e7dc;
+  border-radius: .85rem;
+  padding: 1rem;
+  background: #fffaf3;
+}
+
+.scholarship-risk-gauge {
+  display: flex;
+  width: 4.25rem;
+  height: 4.25rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 6px solid #e7e5e4;
+  border-top-color: #e11d48;
+  border-radius: 50%;
+  color: #1e293b;
+  background: #fff;
+}
+
+.scholarship-risk-dialog[data-risk="safe"] .scholarship-risk-gauge {
+  border-top-color: #059669;
+}
+
+.scholarship-risk-gauge > span {
+  font-size: .9rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.scholarship-risk-gauge small {
+  margin-top: .2rem;
+  color: #64748b;
+  font-size: .55rem;
+}
+
+.scholarship-risk-metric {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: .2rem;
+}
+
+.scholarship-risk-metric > span,
+.scholarship-risk-section-heading > span {
+  color: #64748b;
+  font-size: .65rem;
+}
+
+.scholarship-risk-metric strong {
+  color: #1e293b;
+  font-size: 1.05rem;
+  line-height: 1.2;
+}
+
+.scholarship-risk-metric small {
+  color: #78716c;
+  font-size: .6rem;
+  line-height: 1.4;
+}
+
+.scholarship-risk-dialog[data-risk="risk"] #scholarshipRiskGap,
+.scholarship-risk-dialog[data-risk="risk"] #scholarshipRiskLevel {
+  color: #e11d48;
+}
+
+.scholarship-risk-dialog[data-risk="safe"] #scholarshipRiskGap,
+.scholarship-risk-dialog[data-risk="safe"] #scholarshipRiskLevel {
+  color: #047857;
+}
+
+.scholarship-risk-courses {
+  margin-top: 1.25rem;
+}
+
+.scholarship-risk-section-heading {
+  margin-bottom: .6rem;
+}
+
+.scholarship-risk-section-heading h3 {
+  margin: 0;
+  color: #334155;
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.scholarship-risk-course-list {
+  display: grid;
+  gap: .45rem;
+}
+
+.scholarship-risk-course {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  border: 1px solid #e7e5e4;
+  border-radius: .65rem;
+  padding: .65rem .75rem;
+  background: #f8fafc;
+}
+
+.scholarship-risk-course-details {
+  min-width: 0;
+}
+
+.scholarship-risk-course-details strong,
+.scholarship-risk-course-details span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scholarship-risk-course-details strong {
+  color: #334155;
+  font-size: .72rem;
+}
+
+.scholarship-risk-course-details span {
+  margin-top: .15rem;
+  color: #64748b;
+  font-size: .62rem;
+}
+
+.scholarship-risk-course a {
+  flex: 0 0 auto;
+  color: #7f1d3f;
+  font-size: .65rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.scholarship-risk-course-impact {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: .2rem .45rem;
+  color: #9f1239;
+  background: #ffe4e6;
+  font-size: .58rem;
+  font-weight: 700;
+}
+
+.scholarship-risk-course-impact[data-status="watch"] {
+  color: #57534e;
+  background: #f5f5f4;
+}
+
+.scholarship-risk-empty {
+  margin: 0;
+  border-radius: .65rem;
+  padding: .8rem;
+  color: #78716c;
+  background: #f8fafc;
+  font-size: .7rem;
+}
+
+.scholarship-risk-storage-status {
+  margin: .75rem 0 0;
+  color: #be123c;
+  font-size: .65rem;
+}
+
+.scholarship-risk-footer {
+  flex-wrap: wrap;
+  margin-top: 1.2rem;
+  border-top: 1px solid #e7e5e4;
+  padding-top: 1rem;
+}
+
+.scholarship-risk-optout {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  color: #57534e;
+  font-size: .68rem;
+}
+
+.scholarship-risk-optout input {
+  accent-color: #7f1d3f;
+}
+
+.scholarship-risk-actions {
+  gap: .5rem;
+  margin-left: auto;
+}
+
+.scholarship-risk-dismiss,
+.scholarship-risk-review {
+  border: 1px solid #e7e5e4;
+  border-radius: .55rem;
+  padding: .55rem .8rem;
+  font-size: .68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.scholarship-risk-dismiss {
+  color: #334155;
+  background: #fff;
+}
+
+.scholarship-risk-review {
+  border-color: #7f1d3f;
+  color: #fff;
+  background: #7f1d3f;
+}
+
+.scholarship-risk-dismiss:hover {
+  background: #f8fafc;
+}
+
+.scholarship-risk-review:hover {
+  background: #681831;
+}
+
+@media (max-width: 640px) {
+  body > header {
+    padding-right: .75rem;
+    padding-left: .75rem;
+  }
+
+  body > header > div:last-child {
+    gap: .75rem;
+  }
+
+  body > header > div:last-child > div {
+    gap: .4rem;
+  }
+
+  #userNameDisplay,
+  #scholarshipRiskButton span,
+  #logoutBtn span {
+    display: none;
+  }
+
+  #scholarshipRiskButton,
+  #logoutBtn {
+    padding: .25rem;
+  }
+
+  .scholarship-risk-content {
+    padding: 1rem;
+  }
+
+  .scholarship-risk-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .scholarship-risk-gauge {
+    grid-row: span 2;
+  }
+
+  .scholarship-risk-footer {
+    align-items: flex-start;
+  }
+
+  .scholarship-risk-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .scholarship-risk-actions > button {
+    flex: 1;
+  }
+}
