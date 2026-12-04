@@ -104,9 +104,11 @@ function renderAverages(finding) {
   return grid;
 }
 
-function renderFinding(finding, { lead, showAverages, headingTag }) {
+function renderFinding(finding, { lead, showAverages, headingTag, pairRecommendations }) {
   const item = element('article', lead ? 'rba-finding rba-finding-lead' : 'rba-finding');
   item.dataset.tone = finding.severity;
+  const recommendation = pairRecommendations && finding.recommendation;
+  const details = recommendation ? element('div') : item;
   const passRate = finding[COHORT_PASS_RATES[finding.ruleId]];
   const hasPassRate = Number.isFinite(passRate);
 
@@ -119,7 +121,7 @@ function renderFinding(finding, { lead, showAverages, headingTag }) {
     const gap = finding.examAverage - finding.courseworkAverage;
     header.append(element('span', 'rba-badge', `${gap.toFixed(1)}-point gap`));
   }
-  item.append(header);
+  details.append(header);
 
   if (hasPassRate) {
     const detail = finding.ruleId === 'C-03'
@@ -130,7 +132,7 @@ function renderFinding(finding, { lead, showAverages, headingTag }) {
       element('span', '', `Class pass rate: ${percent(passRate)}`),
       element('strong', '', `${percent(100 - passRate)} below passing`),
     );
-    item.append(
+    details.append(
       element('p', 'rba-description', detail),
       metrics,
       meter(`${finding.title}: class pass rate`, passRate),
@@ -138,25 +140,33 @@ function renderFinding(finding, { lead, showAverages, headingTag }) {
     if (finding.ruleId === 'C-04') {
       const benchmark = RBA_CONFIG.lowPassRateWarning;
       const gap = benchmark - passRate;
-      item.append(element('p', 'rba-caption', `${gap.toFixed(1)} points below the ${benchmark}% pass-rate benchmark`));
+      details.append(element('p', 'rba-caption', `${gap.toFixed(1)} points below the ${benchmark}% pass-rate benchmark`));
     }
   } else {
-    item.append(element('p', 'rba-description', finding.message));
+    details.append(element('p', 'rba-description', finding.message));
   }
 
-  if (showAverages && finding.ruleId === 'S-05') item.append(renderAverages(finding));
+  if (showAverages && finding.ruleId === 'S-05') details.append(renderAverages(finding));
 
   if (typeof finding.href === 'string' && finding.href.startsWith('course_scores.html?')) {
     const link = element('a', 'rba-link', 'Open course scores');
     link.href = finding.href;
-    item.append(link);
+    details.append(link);
+  }
+  if (recommendation) {
+    const action = element('div', 'rba-finding-action');
+    const label = element('p', 'rba-finding-action-label', 'Recommended action');
+    label.prepend(icon('fa-lightbulb'));
+    action.append(label, element('p', '', recommendation));
+    item.classList.add('rba-finding-pair');
+    item.append(details, action);
   }
   return item;
 }
 
-function renderRecommendations(findings, isCohort, headingTag) {
+function renderRecommendations(findings, headingTag) {
   const section = element('div', 'rba-recommendations');
-  section.append(element(headingTag, 'rba-section-label', isCohort ? 'Recommended instructional adjustments' : 'Recommended next steps'));
+  section.append(element(headingTag, 'rba-section-label', 'Recommended next steps'));
 
   const list = element('ul', 'rba-recommendation-list');
   const multipleCourses = new Set(findings.map((finding) => finding.courseCode).filter(Boolean)).size > 1;
@@ -173,12 +183,25 @@ function renderRecommendations(findings, isCohort, headingTag) {
   return section;
 }
 
+function updateFindingCount(container, findings) {
+  const badge = container.closest('.rba-disclosure')?.querySelector('.rba-finding-count');
+  if (!badge) return;
+
+  const count = findings.filter(({ severity }) => severity !== 'neutral').length;
+  badge.replaceChildren(
+    String(count),
+    element('span', 'rba-finding-count-label', count === 1 ? ' diagnostic finding' : ' diagnostic findings'),
+  );
+  badge.hidden = count === 0;
+}
+
 /** Render a report using text nodes for all report content. */
 export function renderReport(container, report, { categories = [], passingMark } = {}) {
   if (!container) return;
 
   const status = report.status ?? 'neutral';
   const isCohort = report.scope === 'cohort';
+  const pairRecommendations = isCohort || report.scope === 'student-overview';
   const headingTag = report.scope === 'student-course' ? 'h3' : 'h4';
   const body = element('div', 'rba-report');
   body.dataset.rbaStatus = status;
@@ -200,13 +223,18 @@ export function renderReport(container, report, { categories = [], passingMark }
   const ordered = lead ? [lead, ...findings.filter((finding) => finding !== lead)] : findings;
   const list = element('div', 'rba-findings');
   for (const finding of ordered) {
-    list.append(renderFinding(finding, { lead: finding === lead, showAverages: !categories.length, headingTag }));
+    list.append(renderFinding(finding, {
+      lead: finding === lead,
+      showAverages: !categories.length,
+      headingTag,
+      pairRecommendations,
+    }));
   }
   body.append(list);
 
-  const recommendations = ordered.filter((finding) => finding.recommendation);
-  if (recommendations.length) {
-    body.append(renderRecommendations(recommendations, isCohort && status !== 'neutral', headingTag));
+  if (!pairRecommendations) {
+    const recommendations = ordered.filter((finding) => finding.recommendation);
+    if (recommendations.length) body.append(renderRecommendations(recommendations, headingTag));
   }
 
   if (isCohort && status !== 'neutral') {
@@ -215,6 +243,7 @@ export function renderReport(container, report, { categories = [], passingMark }
     body.append(footer);
   }
   container.replaceChildren(body);
+  updateFindingCount(container, findings);
 }
 
 /** Compact report used by the professor template builder. */
@@ -233,4 +262,5 @@ export function renderError(container, message = 'Diagnostics unavailable. Your 
   const line = element('p', 'rba-placeholder', message);
   line.setAttribute('role', 'status');
   container.replaceChildren(line);
+  updateFindingCount(container, []);
 }

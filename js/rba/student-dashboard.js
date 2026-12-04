@@ -1,5 +1,5 @@
 import { analyzeStudentOverview } from './engine.js';
-import { renderReport, renderError } from './render.js';
+import { renderReport, renderError } from './render.js?v=20261204-3';
 
 const container = document.getElementById('studentDiagnostics');
 let renderTimer = null;

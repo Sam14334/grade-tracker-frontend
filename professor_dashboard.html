@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Grade Tracker - Class Standing</title>
     <link rel="stylesheet" href="css/tailwind-app.css">
-    <link rel="stylesheet" href="css/diagnostics.css">
+    <link rel="stylesheet" href="css/diagnostics.css?v=20261204-3">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
@@ -119,16 +119,6 @@
 
                 <div id="courseSummaryList" class="hidden" aria-hidden="true"></div>
 
-                <section class="rba-panel" aria-labelledby="cohortDiagnosticsTitle">
-                    <div class="rba-panel-heading">
-                        <h3 id="cohortDiagnosticsTitle">Cohort Diagnostic Insights</h3>
-                        <p>Class-wide weak points, assessment pass rates, and suggested teaching adjustments.</p>
-                    </div>
-                    <div id="cohortDiagnostics" aria-live="polite">
-                        <p class="rba-placeholder">Cohort insights appear once at least three students in a class have saved scores.</p>
-                    </div>
-                </section>
-
                 <section class="bg-white rounded-xl border border-stone-200 shadow-sm p-3 sm:p-4 space-y-3">
                     <div class="flex items-center justify-between gap-3 flex-wrap">
                         <div>
@@ -148,6 +138,18 @@
                         <span class="text-stone-600">Scores are provisional when grading components remain unentered.</span>
                     </div>
                 </section>
+
+                <details class="rba-panel rba-disclosure" aria-labelledby="cohortDiagnosticsTitle">
+                    <summary class="rba-disclosure-toggle">
+                        <h3 id="cohortDiagnosticsTitle">
+                            Analysis
+                            <span class="rba-finding-count" hidden></span>
+                        </h3>
+                    </summary>
+                    <div class="rba-disclosure-content" id="cohortDiagnostics" aria-live="polite">
+                        <p class="rba-placeholder">Cohort insights appear once at least three students in a class have saved scores.</p>
+                    </div>
+                </details>
 
                 <section class="bg-white p-3 sm:p-4 rounded-xl border border-stone-200 shadow-sm space-y-3">
                     <div class="flex flex-col gap-3">
@@ -399,6 +401,6 @@
     <script src="js/config.js"></script>
     <script src="js/api.js"></script>
     <script src="js/professor-dashboard.js?v=20261121-1"></script>
-    <script type="module" src="js/rba/professor-dashboard.js?v=20261121-1"></script>
+    <script type="module" src="js/rba/professor-dashboard.js?v=20261204-3"></script>
 </body>
 </html>
