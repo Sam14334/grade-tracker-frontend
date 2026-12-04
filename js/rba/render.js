@@ -1,44 +1,17 @@
-const STATUS_STYLES = {
-  critical: {
-    banner: 'border-rose-500 bg-rose-50',
-    icon: 'fa-triangle-exclamation text-rose-600',
-    title: 'text-rose-900',
-    badge: 'bg-rose-100 text-rose-800',
-    muted: 'text-rose-800/80',
-  },
-  warning: {
-    banner: 'border-amber-500 bg-amber-50',
-    icon: 'fa-circle-exclamation text-amber-600',
-    title: 'text-amber-900',
-    badge: 'bg-amber-100 text-amber-800',
-    muted: 'text-amber-800/80',
-  },
-  info: {
-    banner: 'border-sky-400 bg-sky-50',
-    icon: 'fa-circle-info text-sky-600',
-    title: 'text-sky-900',
-    badge: 'bg-sky-100 text-sky-800',
-    muted: 'text-sky-800/80',
-  },
-  positive: {
-    banner: 'border-emerald-500 bg-emerald-50',
-    icon: 'fa-circle-check text-emerald-600',
-    title: 'text-emerald-900',
-    badge: 'bg-emerald-100 text-emerald-800',
-    muted: 'text-emerald-800/80',
-  },
-  neutral: {
-    banner: 'border-stone-300 bg-stone-50',
-    icon: 'fa-hourglass-half text-stone-500',
-    title: 'text-stone-800',
-    badge: 'bg-stone-200 text-stone-700',
-    muted: 'text-stone-600',
-  },
+import { PERIOD_LABELS, RBA_CONFIG } from './config.js';
+
+const STATUS_ICONS = {
+  critical: 'fa-triangle-exclamation',
+  warning: 'fa-circle-exclamation',
+  info: 'fa-circle-info',
+  positive: 'fa-circle-check',
+  neutral: 'fa-hourglass-half',
 };
 
-function styleFor(status) {
-  return STATUS_STYLES[status] ?? STATUS_STYLES.neutral;
-}
+const COHORT_PASS_RATES = {
+  'C-03': 'passRate',
+  'C-04': 'value',
+};
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -47,114 +20,217 @@ function element(tag, className, text) {
   return node;
 }
 
-function appendFinding(list, finding) {
-  const style = styleFor(finding.severity);
-  const item = element('div', 'rounded-xl border border-white/70 bg-white/70 p-3');
+function icon(name) {
+  const node = element('i', `fa-solid ${name} rba-icon`);
+  node.setAttribute('aria-hidden', 'true');
+  return node;
+}
 
-  const header = element('div', 'flex items-start gap-2');
-  const icon = element('i', `fa-solid ${style.icon} mt-0.5 text-xs`);
-  icon.setAttribute('aria-hidden', 'true');
-  header.appendChild(icon);
+function percent(value) {
+  return `${value.toFixed(1)}%`;
+}
 
-  const heading = element('div', 'min-w-0 flex-1');
-  const titleRow = element('div', 'flex flex-wrap items-center gap-2');
-  titleRow.appendChild(element('p', `text-xs font-extrabold ${style.title}`, finding.title));
-  if (finding.courseCode) {
-    titleRow.appendChild(
-      element('span', 'rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-bold text-stone-600', finding.courseCode),
+function meter(label, value) {
+  const bar = element('meter', 'rba-meter');
+  bar.min = 0;
+  bar.max = 100;
+  bar.value = value;
+  bar.setAttribute('aria-label', label);
+  return bar;
+}
+
+function renderCategory({ name, components, percentage, weight }, bottleneck, passingMark) {
+  const card = element('article', 'rba-category');
+  const passing = percentage !== null && percentage >= passingMark;
+  if (bottleneck) card.dataset.tone = bottleneck.severity;
+  else if (passing) card.dataset.tone = 'positive';
+
+  const header = element('div', 'rba-row');
+  const title = element('div', 'rba-category-name');
+  const periods = components.map(({ period, percentage: score }) => (
+    `${PERIOD_LABELS[period]}: ${score === null ? 'no scores' : percent(score)}`
+  ));
+  title.append(element('h3', '', name), element('p', 'rba-caption', periods.join(' · ')));
+  header.append(title, element('span', 'rba-badge', `${weight / 2}% course weight`));
+
+  const score = element('p', 'rba-score');
+  if (percentage === null) {
+    score.append(element('span', 'rba-caption', 'No scores yet'));
+  } else {
+    score.append(element('strong', '', percent(percentage)));
+    if (bottleneck) score.append(element('span', 'rba-caption', 'Bottleneck'));
+    else if (passing) score.append(element('span', 'rba-caption', 'Passing'));
+  }
+  card.append(header, score);
+  if (percentage !== null) card.append(meter(`${name} score`, percentage));
+  return card;
+}
+
+function renderCategoryComparison(categories, findings, passingMark) {
+  const matchingFinding = (category) => findings.find((finding) => (
+    finding.ruleId === 'S-04'
+    && finding.component.trim().replace(/\s+/g, ' ').toLowerCase() === category.key
+  ));
+  const bottleneck = categories.find(matchingFinding);
+  const exam = categories.find((category) => (
+    category.percentage !== null && category.components.every((component) => component.isExam)
+  ));
+  const featured = bottleneck && exam && exam !== bottleneck ? [exam, bottleneck] : [];
+  const ordered = [...featured, ...categories.filter((category) => !featured.includes(category))];
+
+  const grid = element('div', 'rba-category-grid');
+  ordered.forEach((category) => {
+    grid.append(renderCategory(category, matchingFinding(category), passingMark));
+  });
+  return grid;
+}
+
+function renderAverages(finding) {
+  const grid = element('div', 'rba-average-grid');
+  const scores = [
+    ['Exam average', finding.examAverage],
+    ['Coursework average', finding.courseworkAverage],
+  ];
+  for (const [label, value] of scores) {
+    const card = element('div', 'rba-category');
+    if (label === 'Coursework average') card.dataset.tone = finding.severity;
+    card.append(
+      element('p', 'rba-category-name', label),
+      element('strong', 'rba-average', percent(value)),
+      meter(label, value),
     );
+    grid.append(card);
   }
-  heading.appendChild(titleRow);
+  return grid;
+}
 
-  heading.appendChild(element('p', `mt-1 text-[11px] leading-relaxed ${style.muted}`, finding.message));
+function renderFinding(finding, { lead, showAverages, headingTag }) {
+  const item = element('article', lead ? 'rba-finding rba-finding-lead' : 'rba-finding');
+  item.dataset.tone = finding.severity;
+  const passRate = finding[COHORT_PASS_RATES[finding.ruleId]];
+  const hasPassRate = Number.isFinite(passRate);
 
-  if (finding.recommendation) {
-    const recommendation = element('p', 'mt-1.5 flex items-start gap-1.5 text-[11px] font-semibold text-stone-700');
-    const bulb = element('i', 'fa-solid fa-lightbulb mt-0.5 text-[10px] text-amber-500');
-    bulb.setAttribute('aria-hidden', 'true');
-    recommendation.appendChild(bulb);
-    recommendation.appendChild(element('span', '', finding.recommendation));
-    heading.appendChild(recommendation);
+  const header = element('div', 'rba-row');
+  const title = element(headingTag, 'rba-finding-title', finding.title);
+  title.prepend(icon(STATUS_ICONS[finding.severity] ?? STATUS_ICONS.neutral));
+  header.append(title);
+  if (finding.courseCode) header.append(element('span', 'rba-badge', finding.courseCode));
+  else if (finding.ruleId === 'S-05') {
+    const gap = finding.examAverage - finding.courseworkAverage;
+    header.append(element('span', 'rba-badge', `${gap.toFixed(1)}-point gap`));
   }
+  item.append(header);
+
+  if (hasPassRate) {
+    const detail = finding.ruleId === 'C-03'
+      ? `Cohort average: ${percent(finding.value)} across ${finding.sampleSize} scored students.`
+      : `${finding.component} · ${finding.passCount} of ${finding.sampleSize} students passed`;
+    const metrics = element('div', 'rba-row rba-metric-labels');
+    metrics.append(
+      element('span', '', `Class pass rate: ${percent(passRate)}`),
+      element('strong', '', `${percent(100 - passRate)} below passing`),
+    );
+    item.append(
+      element('p', 'rba-description', detail),
+      metrics,
+      meter(`${finding.title}: class pass rate`, passRate),
+    );
+    if (finding.ruleId === 'C-04') {
+      const benchmark = RBA_CONFIG.lowPassRateWarning;
+      const gap = benchmark - passRate;
+      item.append(element('p', 'rba-caption', `${gap.toFixed(1)} points below the ${benchmark}% pass-rate benchmark`));
+    }
+  } else {
+    item.append(element('p', 'rba-description', finding.message));
+  }
+
+  if (showAverages && finding.ruleId === 'S-05') item.append(renderAverages(finding));
 
   if (typeof finding.href === 'string' && finding.href.startsWith('course_scores.html?')) {
-    const link = element('a', 'mt-2 inline-flex text-[11px] font-bold text-maroon-800 hover:underline', 'Open course scores');
+    const link = element('a', 'rba-link', 'Open course scores');
     link.href = finding.href;
-    heading.appendChild(link);
+    item.append(link);
   }
-
-  header.appendChild(heading);
-  item.appendChild(header);
-  list.appendChild(item);
+  return item;
 }
 
-/**
- * Renders a diagnostic report into a container. All user-controlled text is
- * inserted with textContent, never innerHTML.
- */
-export function renderReport(container, report) {
+function renderRecommendations(findings, isCohort, headingTag) {
+  const section = element('div', 'rba-recommendations');
+  section.append(element(headingTag, 'rba-section-label', isCohort ? 'Recommended instructional adjustments' : 'Recommended next steps'));
+
+  const list = element('ul', 'rba-recommendation-list');
+  const multipleCourses = new Set(findings.map((finding) => finding.courseCode).filter(Boolean)).size > 1;
+  for (const finding of findings) {
+    const row = element('li', 'rba-recommendation');
+    const content = element('p', '', finding.recommendation);
+    if (multipleCourses && finding.courseCode) {
+      content.prepend(element('strong', 'rba-recommendation-course', `${finding.courseCode} · `));
+    }
+    row.append(icon('fa-lightbulb'), content);
+    list.append(row);
+  }
+  section.append(list);
+  return section;
+}
+
+/** Render a report using text nodes for all report content. */
+export function renderReport(container, report, { categories = [], passingMark } = {}) {
   if (!container) return;
-  container.replaceChildren();
 
-  const status = report?.status ?? 'neutral';
-  const style = styleFor(status);
-  const banner = element('section', `rounded-2xl border-l-4 p-3.5 sm:p-4 ${style.banner}`);
-  banner.dataset.rbaStatus = status;
+  const status = report.status ?? 'neutral';
+  const isCohort = report.scope === 'cohort';
+  const headingTag = report.scope === 'student-course' ? 'h3' : 'h4';
+  const body = element('div', 'rba-report');
+  body.dataset.rbaStatus = status;
+  body.dataset.rbaScope = report.scope;
 
-  const header = element('div', 'flex flex-wrap items-start justify-between gap-2');
-  const titleWrap = element('div', 'flex min-w-0 items-start gap-2');
-  const icon = element('i', `fa-solid ${style.icon} mt-0.5 text-sm`);
-  icon.setAttribute('aria-hidden', 'true');
-  titleWrap.appendChild(icon);
-  titleWrap.appendChild(
-    element('p', `text-xs font-extrabold uppercase tracking-wide ${style.title}`, report?.statusLabel || 'Diagnostics'),
-  );
-  header.appendChild(titleWrap);
+  const summary = element('div', 'rba-row rba-summary');
+  const statusBadge = element('span', 'rba-badge rba-status', report.statusLabel);
+  statusBadge.dataset.tone = status;
+  summary.append(element('p', '', report.summary), statusBadge);
+  body.append(summary);
 
-  const badge = element(
-    'span',
-    `rounded-full px-2 py-0.5 text-[10px] font-bold ${style.badge}`,
-    status === 'neutral' ? 'Insufficient data' : `${report?.findings?.length ?? 0} insight${(report?.findings?.length ?? 0) === 1 ? '' : 's'}`,
-  );
-  header.appendChild(badge);
-  banner.appendChild(header);
+  if (categories.length) body.append(renderCategoryComparison(categories, report.findings, passingMark));
 
-  banner.appendChild(element('p', `mt-1.5 text-[11px] ${style.muted}`, report?.summary || ''));
-
-  const list = element('div', 'mt-2.5 space-y-2');
-  for (const finding of report?.findings ?? []) {
-    appendFinding(list, finding);
+  const findings = report.findings;
+  const lead = isCohort
+    ? findings.find((finding) => finding.ruleId === 'C-04')
+      ?? findings.find((finding) => finding.ruleId === 'C-03')
+    : findings[0];
+  const ordered = lead ? [lead, ...findings.filter((finding) => finding !== lead)] : findings;
+  const list = element('div', 'rba-findings');
+  for (const finding of ordered) {
+    list.append(renderFinding(finding, { lead: finding === lead, showAverages: !categories.length, headingTag }));
   }
-  banner.appendChild(list);
+  body.append(list);
 
-  container.appendChild(banner);
+  const recommendations = ordered.filter((finding) => finding.recommendation);
+  if (recommendations.length) {
+    body.append(renderRecommendations(recommendations, isCohort && status !== 'neutral', headingTag));
+  }
+
+  if (isCohort && status !== 'neutral') {
+    const footer = element('p', 'rba-footer', 'Anonymized class aggregates');
+    footer.prepend(icon('fa-shield-halved'));
+    body.append(footer);
+  }
+  container.replaceChildren(body);
 }
 
-/**
- * Compact one-line report used by the professor template builder.
- */
+/** Compact report used by the professor template builder. */
 export function renderDraftPreview(container, report) {
   if (!container) return;
-  container.replaceChildren();
   const status = report?.status ?? 'neutral';
-  const style = styleFor(status);
-  const line = element('p', `flex items-start gap-2 rounded-lg border-l-2 px-2.5 py-2 text-[10px] ${style.banner} ${style.title}`);
+  const line = element('p', 'rba-draft', report?.summary || 'Draft impact preview unavailable.');
   line.dataset.rbaStatus = status;
-  const icon = element('i', `fa-solid ${style.icon} mt-0.5 text-[10px]`);
-  icon.setAttribute('aria-hidden', 'true');
-  line.appendChild(icon);
-  line.appendChild(element('span', 'font-semibold', report?.summary || 'Draft weight preview unavailable.'));
-  container.appendChild(line);
+  line.dataset.tone = status;
+  line.prepend(icon(STATUS_ICONS[status] ?? STATUS_ICONS.neutral));
+  container.replaceChildren(line);
 }
 
 export function renderError(container, message = 'Diagnostics unavailable. Your scores are unchanged.') {
   if (!container) return;
-  container.replaceChildren();
-  const line = element(
-    'p',
-    'rounded-2xl border border-stone-200 bg-stone-50 p-3 text-[11px] font-semibold text-stone-600',
-    message,
-  );
+  const line = element('p', 'rba-placeholder', message);
   line.setAttribute('role', 'status');
-  container.appendChild(line);
+  container.replaceChildren(line);
 }

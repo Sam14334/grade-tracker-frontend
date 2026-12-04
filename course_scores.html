@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Course Scores - Grade Tracker</title>
     <link rel="stylesheet" href="css/tailwind-app.css">
+    <link rel="stylesheet" href="css/diagnostics.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
@@ -23,16 +24,13 @@
 
         <div id="courseAlerts" class="space-y-3"></div>
 
-        <section class="bg-white p-5 sm:p-6 rounded-3xl border border-stone-200 shadow-sm space-y-3">
-            <div class="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                    <h2 class="font-bold text-slate-900">Rule-based diagnostics</h2>
-                    <p class="text-xs text-stone-500 mt-1">Updates as you add, edit, or clear score rows. Nothing is sent to the server until you save.</p>
-                </div>
-                <span class="text-[10px] font-bold text-stone-400 bg-stone-100 px-2 py-1 rounded-full">Client-side</span>
+        <section class="rba-panel" aria-labelledby="courseDiagnosticsTitle">
+            <div class="rba-panel-heading">
+                <h2 id="courseDiagnosticsTitle">Component Bottlenecks & Category Comparison</h2>
+                <p>Compare weighted categories and see which scores are pulling down your course standing. Updates as you edit scores.</p>
             </div>
             <div id="courseDiagnostics" aria-live="polite">
-                <p class="rounded-2xl border border-stone-200 bg-stone-50 p-3 text-[11px] font-semibold text-stone-600">Add score rows to see diagnostics for this course.</p>
+                <p class="rba-placeholder">Add score rows to see diagnostics for this course.</p>
             </div>
         </section>
 
