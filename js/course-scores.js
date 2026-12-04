@@ -3,6 +3,7 @@ const periodLabels = { midterms: 'Midterms', finals: 'Finals' };
 let scoreForm = null;
 let scoresChanged = false;
 let enrollmentId = 0;
+let isTermArchived = false;
 
 document.addEventListener('DOMContentLoaded', bootstrapCourseScores);
 
@@ -62,9 +63,16 @@ function renderCourse(data) {
     document.title = `${data.course.code} Scores - Grade Tracker`;
     document.getElementById('courseCodeTitle').textContent = data.course.code;
     document.getElementById('courseSubtitle').innerHTML = `${escapeScoreText(data.course.title)} &middot; ${Number(data.course.units).toFixed(1)} units`;
+    isTermArchived = data.course.isTermArchived === true;
 
     const container = document.getElementById('scoreComponents');
     container.innerHTML = '';
+    if (isTermArchived) {
+        const notice = document.createElement('p');
+        notice.className = 'rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900';
+        notice.textContent = 'This term was archived by your professor. Scores are read-only until the term is restored.';
+        container.appendChild(notice);
+    }
 
     if (data.components.length === 0) {
         container.innerHTML = '<p class="text-sm text-stone-600">This template has no components. Ask your professor to complete it.</p>';
@@ -124,6 +132,13 @@ function renderCourse(data) {
             container.appendChild(section);
         });
     });
+
+    if (isTermArchived) {
+        container.querySelectorAll('input, button').forEach(control => {
+            control.disabled = true;
+        });
+        document.getElementById('saveScoresButton').disabled = true;
+    }
 
     const examSelect = document.getElementById('predictorExam');
     examSelect.innerHTML = '';
@@ -246,6 +261,10 @@ window.getRbaScoreSnapshot = getRbaScoreSnapshot;
 async function saveScores() {
     const button = document.getElementById('saveScoresButton');
     const status = document.getElementById('scoreSaveStatus');
+    if (isTermArchived) {
+        showCourseAlert('This term was archived by your professor. Scores are read-only until the term is restored.', 'error');
+        return;
+    }
     button.disabled = true;
     status.textContent = 'Saving...';
 
