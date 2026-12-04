@@ -122,6 +122,7 @@ function initStudentDashboard(data) {
 
     document.getElementById('enrollForm').addEventListener('submit', submitEnrollment);
     document.getElementById('logoutBtn').addEventListener('click', logoutStudent);
+    initStudentChartDialog();
 
     renderEnrolledTemplates();
     renderGradesTable();
@@ -364,12 +365,19 @@ function renderEnrolledTemplates() {
         card.className = 'bg-white p-5 rounded-3xl border border-stone-200 shadow-sm space-y-3';
 
         const componentsHtml = Object.entries(periodLabels).map(([period, label]) => `
-            <p class="font-bold text-maroon-900 pt-2">${label} · 100%</p>
-            ${course.components.filter(component => component.period === period).map(component => `
-                <div class="flex justify-between text-stone-600">
-                    <span>${escapeGradeText(component.name)}:</span>
-                    <span class="font-bold text-slate-800">${Number(component.weight)}%</span>
-                </div>`).join('')}
+            <section class="min-w-0 rounded-xl border border-stone-200 bg-white/70 p-3">
+                <div class="flex items-center justify-between gap-3">
+                    <p class="font-bold text-maroon-900">${label}</p>
+                    <span class="shrink-0 font-bold text-maroon-900">100%</span>
+                </div>
+                <div class="mt-2 space-y-1.5">
+                    ${course.components.filter(component => component.period === period).map(component => `
+                        <div class="flex items-center justify-between gap-4 text-stone-600">
+                            <span class="min-w-0 break-words">${escapeGradeText(component.name)}:</span>
+                            <span class="shrink-0 font-bold text-slate-800">${Number(component.weight)}%</span>
+                        </div>`).join('')}
+                </div>
+            </section>
         `).join('');
 
         card.innerHTML = `
@@ -385,7 +393,7 @@ function renderEnrolledTemplates() {
                     <span class="font-mono font-black text-maroon-900 text-sm bg-stone-100 px-2.5 py-1 rounded-lg border border-stone-200 inline-block mt-0.5">${escapeGradeText(course.classCode)}</span>
                 </div>
             </div>
-            <div class="bg-stone-50 p-3 rounded-2xl border border-stone-200 text-xs space-y-1.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 ${componentsHtml}
             </div>
         `;
@@ -438,8 +446,12 @@ function scheduleTrendChart() {
                     window.clearTimeout(trendChartResizeTimer);
                     trendChartResizeTimer = window.setTimeout(renderStudentTrendChart, 150);
                 };
+                const redrawAfterSidebarTransition = () => {
+                    window.clearTimeout(trendChartResizeTimer);
+                    window.requestAnimationFrame(renderStudentTrendChart);
+                };
                 window.addEventListener('resize', redrawTrendChart, { passive: true });
-                document.addEventListener('sidebar:toggle', redrawTrendChart);
+                document.addEventListener('sidebar:toggle', redrawAfterSidebarTransition);
                 trendChartResizeListenerAttached = true;
             }
             renderStudentTrendChart();
@@ -451,6 +463,22 @@ function scheduleTrendChart() {
     } else {
         window.addEventListener('load', load, { once: true });
     }
+}
+
+function initStudentChartDialog() {
+    const dialog = document.getElementById('studentChartDialog');
+    const openButton = document.getElementById('expandStudentChartButton');
+    const closeButton = document.getElementById('closeStudentChartDialog');
+
+    openButton.addEventListener('click', () => {
+        if (dialog.open) return;
+        dialog.showModal();
+        renderStudentTrendChart();
+    });
+    closeButton.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', event => {
+        if (event.target === dialog) dialog.close();
+    });
 }
 
 function recalculateGradesAndStats(showAlert = true) {
@@ -497,21 +525,21 @@ function recalculateGradesAndStats(showAlert = true) {
     badge.innerText = targetGwaGoal === null ? 'No GWA target set' : `Target Goal: GWA ≤ ${targetGwaGoal.toFixed(2)}`;
 
     if (gradedUnits === 0 || gradedUnits < totalUnits) {
-        diagBox.className = "bg-stone-50 border-l-4 border-stone-400 p-4 rounded-2xl flex items-start space-x-3 shadow-sm";
+        diagBox.className = "bg-white border border-stone-200 p-4 rounded-2xl flex items-start space-x-3 transition-all duration-300";
         diagText.textContent = gradedUnits === 0
             ? 'Open an enrolled course and save its component scores to calculate your GWA.'
             : `Current Estimated GWA: ${calculatedGWA}. Complete the remaining courses to check your target qualification.`;
     } else if (targetGwaGoal === null) {
-        diagBox.className = "bg-stone-50 border-l-4 border-stone-400 p-4 rounded-2xl flex items-start space-x-3 shadow-sm";
+        diagBox.className = "bg-white border border-stone-200 p-4 rounded-2xl flex items-start space-x-3 transition-all duration-300";
         diagText.textContent = `Current Estimated GWA: ${calculatedGWA}. Set your GWA target to check your qualification.`;
     } else if (parseFloat(calculatedGWA) <= targetGwaGoal && !hasGradeBelow250) {
-        diagBox.className = "bg-amber-50 border-l-4 border-amber-500 p-4 rounded-2xl flex items-start space-x-3 shadow-sm transition-all duration-300";
+        diagBox.className = "bg-amber-50 border-l-4 border-amber-500 p-4 rounded-2xl flex items-start space-x-3 transition-all duration-300";
         diagText.innerHTML = `Current Estimated GWA: <strong class="text-maroon-900">${calculatedGWA}</strong> (Qualifies for Target Goal GWA ≤ <strong>${targetGwaGoal.toFixed(2)}</strong>). All grades are 2.50 or better.`;
     } else if (parseFloat(calculatedGWA) <= targetGwaGoal && hasGradeBelow250) {
-        diagBox.className = "bg-orange-50 border-l-4 border-orange-500 p-4 rounded-2xl flex items-start space-x-3 shadow-sm transition-all duration-300";
+        diagBox.className = "bg-orange-50 border-l-4 border-orange-500 p-4 rounded-2xl flex items-start space-x-3 transition-all duration-300";
         diagText.innerHTML = `Current Estimated GWA: <strong class="text-orange-900">${calculatedGWA}</strong> (Meets target GWA but has grades worse than 2.50).`;
     } else {
-        diagBox.className = "bg-rose-50 border-l-4 border-rose-500 p-4 rounded-2xl flex items-start space-x-3 shadow-sm transition-all duration-300";
+        diagBox.className = "bg-rose-50 border-l-4 border-rose-500 p-4 rounded-2xl flex items-start space-x-3 transition-all duration-300";
         diagText.innerHTML = `Current Estimated GWA: <strong class="text-rose-900">${calculatedGWA}</strong> (Needs improvement to achieve Target Goal GWA ≤ <strong>${targetGwaGoal.toFixed(2)}</strong>).`;
     }
 
@@ -571,6 +599,7 @@ function renderGradesTable() {
 
     studentGradesData.forEach(item => {
         const tr = document.createElement('tr');
+        tr.className = 'transition-colors hover:bg-stone-50/80';
         const courseUrl = `course_scores.html?enrollment_id=${item.enrollmentId}`;
         let percentageText = '';
         if (Number.isFinite(item.percentage)) {
@@ -584,7 +613,7 @@ function renderGradesTable() {
             }
         }
         if (item.enrollmentId > 0) {
-            tr.className = 'hover:bg-maroon-50/50 cursor-pointer transition';
+            tr.classList.add('cursor-pointer');
             tr.addEventListener('click', event => {
                 if (!event.target.closest('a, button, input, select')) window.location.href = courseUrl;
             });
@@ -714,12 +743,18 @@ function renderStudentTrendChart() {
     renderStudentAnalyticsSummary();
 
     if (studentGradesData.length === 0) {
-        chartElement.innerHTML = '<p class="flex min-h-[18rem] items-center justify-center rounded-2xl border border-dashed border-stone-300 bg-stone-50 px-4 text-center text-sm text-stone-500">Enroll in a course to see your subject analytics.</p>';
+        const message = '<p class="flex min-h-[18rem] items-center justify-center rounded-2xl border border-dashed border-stone-300 bg-stone-50 px-4 text-center text-sm text-stone-500">Enroll in a course to see your subject analytics.</p>';
+        chartElement.innerHTML = message;
+        document.getElementById('student_trend_chart_expanded').innerHTML = message;
+        document.getElementById('expandStudentChartButton').disabled = true;
         return;
     }
 
     if (!window.google?.visualization) {
-        chartElement.innerHTML = '<p class="flex min-h-[18rem] items-center justify-center rounded-2xl border border-dashed border-stone-300 bg-stone-50 px-4 text-center text-sm text-stone-500">Loading subject analytics…</p>';
+        const message = '<p class="flex min-h-[18rem] items-center justify-center rounded-2xl border border-dashed border-stone-300 bg-stone-50 px-4 text-center text-sm text-stone-500">Loading subject analytics…</p>';
+        chartElement.innerHTML = message;
+        document.getElementById('student_trend_chart_expanded').innerHTML = message;
+        document.getElementById('expandStudentChartButton').disabled = true;
         return;
     }
 
@@ -765,8 +800,13 @@ function renderStudentTrendChart() {
         tooltip: { trigger: 'focus' }
     };
 
-    const chart = new google.visualization.ColumnChart(chartElement);
-    chart.draw(data, options);
+    document.getElementById('expandStudentChartButton').disabled = false;
+    new google.visualization.ColumnChart(chartElement).draw(data, options);
+
+    if (document.getElementById('studentChartDialog').open) {
+        const expandedChart = document.getElementById('student_trend_chart_expanded');
+        new google.visualization.ColumnChart(expandedChart).draw(data, options);
+    }
 }
 
 function renderStudentAnalyticsSummary() {

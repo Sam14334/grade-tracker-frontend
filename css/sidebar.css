@@ -28,7 +28,13 @@
 
 @media screen and (min-width: 48rem) {
     .app-sidebar {
-        overflow: hidden;
+        position: sticky;
+        top: 3.5rem;
+        align-self: flex-start;
+        height: calc(100vh - 3.5rem);
+        height: calc(100dvh - 3.5rem);
+        overflow-x: hidden;
+        overflow-y: auto;
         transition: width 220ms ease;
     }
 
