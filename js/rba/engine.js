@@ -240,7 +240,7 @@ function summarizeComponents(components) {
   };
 }
 
-function groupComponentsByName(components) {
+export function groupComponentsByName(components) {
   const groups = new Map();
 
   for (const component of components) {
