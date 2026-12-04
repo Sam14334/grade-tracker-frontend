@@ -88,7 +88,8 @@ function initStudentDashboard(data) {
         gradedWeight: course.gradedWeight ?? 0,
         gradeStatus: course.gradeStatus ?? 'Incomplete',
         target: course.target,
-        units: course.units
+        units: course.units,
+        isTermArchived: course.isTermArchived === true
     }));
 
     const goalInput = document.getElementById('thresholdSettingInput');
@@ -419,7 +420,7 @@ function renderGradesTable() {
             <td class="p-3">
                 <select name="target_grade" required aria-label="Target grade for ${escapeGradeText(item.subject)}"
                     class="target-grade-input w-28 px-3 py-1.5 rounded-lg border border-stone-300 font-bold text-xs focus:border-maroon-800 outline-none"
-                    data-id="${item.id}" ${item.enrollmentId > 0 ? `data-enrollment-id="${item.enrollmentId}"` : ''}>
+                    data-id="${item.id}" ${item.enrollmentId > 0 ? `data-enrollment-id="${item.enrollmentId}"` : ''} ${item.isTermArchived ? 'disabled title="This term was archived by your professor."' : ''}>
                     ${window.studentDashboardData.targetGrades.map(grade =>
                         `<option value="${grade.toFixed(2)}" ${grade === item.target ? 'selected' : ''}>${grade.toFixed(2)}</option>`).join('')}
                 </select>
@@ -431,8 +432,8 @@ function renderGradesTable() {
                 </span>
             </td>
             <td class="p-3 text-center">
-                <button type="button" aria-label="Remove ${escapeGradeText(item.subject)}" onclick="removeSubjectRow(${item.id})" class="text-rose-500 hover:text-rose-700 transition cursor-pointer">
-                    <i class="fa-solid fa-trash-can"></i>
+                <button type="button" aria-label="Remove ${escapeGradeText(item.subject)}" onclick="removeSubjectRow(${item.id})" ${item.isTermArchived ? 'disabled title="This term was archived by your professor."' : ''} class="text-rose-500 hover:text-rose-700 transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40">
+                    ${item.isTermArchived ? '<i class="fa-solid fa-box-archive"></i>' : '<i class="fa-solid fa-trash-can"></i>'}
                 </button>
             </td>
         `;
@@ -612,6 +613,10 @@ window.addSubjectRow = function () {
 window.removeSubjectRow = async function (id) {
     const course = studentGradesData.find(item => item.id === id);
     if (!course) return;
+    if (course.isTermArchived) {
+        showStudentAlert('This course term was archived by your professor and cannot be removed.', 'error');
+        return;
+    }
 
     if (course.enrollmentId > 0) {
         if (!confirm("Unenroll from this course? It will also be removed from your enrolled professor templates.")) return;
