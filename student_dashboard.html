@@ -11,6 +11,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
     <link rel="stylesheet" href="css/app.css">
+    <link rel="stylesheet" href="css/sidebar.css?v=20261204-6">
+    <script defer src="js/sidebar.js?v=20261204-5"></script>
 </head>
 <body class="bg-[#f8f6f2] text-slate-800 font-sans min-h-screen flex flex-col antialiased">
 
@@ -41,40 +43,43 @@
     </header>
 
     <div class="flex flex-1 w-full">
-        <aside class="w-64 bg-[#f1ede6] border-r border-stone-300 p-4 shrink-0 flex flex-col justify-between hidden md:flex no-print">
+        <aside id="app-sidebar" class="app-sidebar app-sidebar--student bg-[#f1ede6] border-r border-stone-300 p-4 shrink-0 flex flex-col justify-between hidden md:flex no-print">
             <div class="space-y-1">
                 <button onclick="switchTab('dashboard')" id="nav-dashboard" class="w-full text-left px-4 py-3 rounded-xl font-bold text-xs flex items-center space-x-3 bg-maroon-100 text-maroon-900 border border-maroon-200">
-                    <i class="fa-solid fa-table-cells-large text-sm"></i>
+                    <i class="fa-solid fa-table-cells-large" aria-hidden="true"></i>
                     <span>Dashboard</span>
                 </button>
 
                 <button onclick="switchTab('grades')" id="nav-grades" class="w-full text-left px-4 py-3 rounded-xl font-medium text-xs text-stone-700 hover:bg-stone-200/60 transition flex items-center space-x-3">
-                    <i class="fa-solid fa-pen-to-square text-sm"></i>
+                    <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                     <span>Grade Entry & Calculator</span>
                 </button>
 
                 <button onclick="switchTab('templates')" id="nav-templates" class="w-full text-left px-4 py-3 rounded-xl font-medium text-xs text-stone-700 hover:bg-stone-200/60 transition flex items-center space-x-3">
-                    <i class="fa-solid fa-sliders text-sm"></i>
+                    <i class="fa-solid fa-sliders" aria-hidden="true"></i>
                     <span>Professor Templates</span>
                 </button>
 
-                <a href="student_semester_archive.html" class="w-full px-4 py-3 rounded-xl font-medium text-xs text-stone-700 hover:bg-stone-200/60 transition flex items-center space-x-3">
-                    <i class="fa-solid fa-box-archive text-sm" aria-hidden="true"></i>
+                <button type="button" id="nav-archive" onclick="switchTab('archive')" class="w-full text-left px-4 py-3 rounded-xl font-medium text-xs text-stone-700 hover:bg-stone-200/60 transition flex items-center space-x-3">
+                    <i class="fa-solid fa-box-archive" aria-hidden="true"></i>
                     <span>Semester Archive</span>
-                </a>
+                </button>
             </div>
 
-            <div class="pt-4 border-t border-stone-300/80 text-[11px] text-stone-500 font-medium">
+            <div class="sidebar-expanded-only pt-4 border-t border-stone-300/80 text-[11px] text-stone-500 font-medium">
                 <p>Student Account</p>
             </div>
         </aside>
+        <button type="button" class="sidebar-toggle" aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse sidebar" hidden></button>
 
         <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-7 space-y-6">
 
-            <a href="student_semester_archive.html" class="md:hidden inline-flex items-center gap-2 rounded-xl bg-maroon-900 px-3 py-2 text-xs font-bold text-white">
-                <i class="fa-solid fa-box-archive" aria-hidden="true"></i>
-                Semester Archive
-            </a>
+            <nav class="flex flex-wrap gap-2 md:hidden no-print" aria-label="Student navigation">
+                <button type="button" id="mobile-dashboard" onclick="switchTab('dashboard')" class="flex-1 rounded-xl bg-maroon-900 text-white px-3 py-2 text-xs font-bold">Dashboard</button>
+                <button type="button" id="mobile-grades" onclick="switchTab('grades')" class="flex-1 rounded-xl bg-stone-200 text-stone-700 px-3 py-2 text-xs font-bold">Grade Entry</button>
+                <button type="button" id="mobile-templates" onclick="switchTab('templates')" class="flex-1 rounded-xl bg-stone-200 text-stone-700 px-3 py-2 text-xs font-bold">Professor Templates</button>
+                <button type="button" id="mobile-archive" onclick="switchTab('archive')" class="flex-1 rounded-xl bg-stone-200 text-stone-700 px-3 py-2 text-xs font-bold">Semester Archive</button>
+            </nav>
 
             <div class="flex items-center justify-between pb-2 border-b border-stone-300/60">
                 <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Welcome, <span id="welcomeName"></span>!</h2>
@@ -224,6 +229,56 @@
                 </div>
             </div>
 
+            <section id="tab-content-archive" class="hidden space-y-4" aria-labelledby="archive-title">
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-stone-300/60">
+                    <div>
+                        <h2 id="archive-title" class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Semester Archive</h2>
+                        <p class="mt-0.5 text-xs text-stone-500">Browse past semesters, final grades, and assessment breakdowns.</p>
+                    </div>
+                    <button type="button" id="archive-active-term" disabled class="rounded-lg border border-stone-300 bg-maroon-900 px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:border-stone-300 disabled:bg-stone-200 disabled:text-stone-500 disabled:opacity-100">
+                        <i class="fa-solid fa-box-archive mr-1" aria-hidden="true"></i><span id="archive-active-term-label">Loading archive…</span>
+                    </button>
+                </div>
+
+                <p id="archive-session-status" class="empty:hidden text-xs text-stone-600" role="status">Loading archived terms…</p>
+
+                <dl id="archive-summary" class="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Archive summary">
+                    <div class="rounded-2xl border border-stone-200 bg-stone-50 p-4">
+                        <dt class="text-[10px] font-bold uppercase tracking-wide text-stone-500">Archived Terms</dt>
+                        <dd id="archive-stat-terms" class="mt-1 text-2xl font-black text-maroon-900">—</dd>
+                    </div>
+                    <div class="rounded-2xl border border-stone-200 bg-stone-50 p-4">
+                        <dt class="text-[10px] font-bold uppercase tracking-wide text-stone-500">Archived Courses</dt>
+                        <dd id="archive-stat-courses" class="mt-1 text-2xl font-black text-maroon-900">—</dd>
+                    </div>
+                    <div class="rounded-2xl border border-stone-200 bg-stone-50 p-4">
+                        <dt class="text-[10px] font-bold uppercase tracking-wide text-stone-500">Restorable Courses</dt>
+                        <dd id="archive-stat-restorable" class="mt-1 text-2xl font-black text-maroon-900">—</dd>
+                    </div>
+                </dl>
+
+                <section id="archive-records" class="space-y-3" aria-label="Archived semesters"></section>
+                <dialog id="archive-term-dialog" aria-labelledby="archive-term-dialog-title" class="w-[calc(100%_-_2rem)] max-w-lg rounded-2xl border border-stone-200 bg-white p-0 text-slate-800 shadow-xl backdrop:bg-slate-950/50">
+                    <form id="archive-term-form" class="space-y-4 p-5">
+                        <div>
+                            <h2 id="archive-term-dialog-title" class="text-lg font-bold text-slate-900">Archive active courses</h2>
+                            <p class="mt-1 text-xs text-stone-500">Choose a term name and the courses to move into the archive. Archived courses leave your active list.</p>
+                        </div>
+                        <label for="archive-term-name" class="block text-xs font-semibold text-stone-700">Term name</label>
+                        <input id="archive-term-name" name="semesterName" required maxlength="100" autocomplete="off" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-maroon-800 focus:outline-none" placeholder="e.g. First Semester 2026–2027">
+                        <fieldset>
+                            <legend class="mb-2 text-xs font-semibold text-stone-700">Courses to archive</legend>
+                            <div id="archive-term-course-list" class="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-stone-200 p-3"></div>
+                        </fieldset>
+                        <p id="archive-term-error" class="text-xs text-rose-700" role="alert"></p>
+                        <div class="flex justify-end gap-2">
+                            <button type="button" data-close-archive-dialog class="rounded-lg bg-stone-100 px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-200">Cancel</button>
+                            <button type="submit" id="archive-term-submit" class="rounded-lg bg-maroon-900 px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">Archive selected courses</button>
+                        </div>
+                    </form>
+                </dialog>
+            </section>
+
         </main>
     </div>
 
@@ -292,7 +347,8 @@
 
     <script src="js/config.js"></script>
     <script src="js/api.js"></script>
-    <script src="js/student-dashboard.js?v=20261204-2"></script>
+    <script src="js/archive/semester-archive.js?v=20261204-3"></script>
+    <script src="js/student-dashboard.js?v=20261204-4"></script>
     <script type="module" src="js/rba/student-dashboard.js?v=20261204-3"></script>
 </body>
 </html>
