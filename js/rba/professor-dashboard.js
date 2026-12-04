@@ -1,5 +1,5 @@
 import { analyzeCohort, previewDraftWeights } from './engine.js';
-import { renderReport, renderDraftPreview, renderError } from './render.js';
+import { renderReport, renderDraftPreview, renderError } from './render.js?v=20261204-3';
 
 const cohortContainer = document.getElementById('cohortDiagnostics');
 const draftContainer = document.getElementById('templateDraftDiagnostics');
