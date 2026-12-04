@@ -7,27 +7,47 @@ function initializeSemesterArchive(role, onChange) {
     const archiveDialog = document.getElementById('archive-term-dialog');
     const archiveForm = document.getElementById('archive-term-form');
     const archiveNameInput = document.getElementById('archive-term-name');
-    const archiveCourseList = document.getElementById('archive-term-course-list');
     const archiveError = document.getElementById('archive-term-error');
     const archiveSubmit = document.getElementById('archive-term-submit');
     const isStudent = role === 'student';
-    let initialLoad;
+    let archiveLoaded = false;
+    let archiveRequest;
+    let professorHolds = '';
 
     function show() {
-        if (initialLoad) return;
+        if (archiveRequest || (archiveLoaded && !isStudent)) return;
 
-        sessionStatus.textContent = 'Loading archived terms…';
-        initialLoad = loadArchivedTerms().then(() => {
-            archiveButton.disabled = false;
-            archiveButtonLabel.textContent = 'Archive Active Term';
-            sessionStatus.textContent = '';
+        if (!archiveLoaded) sessionStatus.textContent = 'Loading archived terms…';
+        archiveRequest = loadArchivedTerms().then(async semesters => {
+            if (!archiveLoaded) {
+                archiveLoaded = true;
+                archiveButton.disabled = false;
+                archiveButtonLabel.textContent = 'Archive Active Term';
+                sessionStatus.textContent = '';
+            }
+            if (!isStudent) return;
+
+            const holds = semesters.flatMap(semester => semester.courses || [])
+                .filter(course => course.restoreBlockedReason === 'professor_archive')
+                .map(course => course.enrollmentId)
+                .sort()
+                .join(',');
+            if (holds === professorHolds) return;
+
+            try {
+                await onChange();
+                professorHolds = holds;
+            } catch {
+                sessionStatus.textContent = 'The archive loaded, but active courses could not refresh. Reload this page to update them.';
+            }
         }).catch(error => {
-            initialLoad = undefined;
             if (error.status === 401) {
                 window.location.replace('index.html');
                 return;
             }
             sessionStatus.textContent = `Could not load your archive. ${error.message || 'Open the tab again to retry.'}`;
+        }).finally(() => {
+            archiveRequest = undefined;
         });
     }
 
@@ -42,6 +62,7 @@ function initializeSemesterArchive(role, onChange) {
             throw new Error('The archive service returned invalid data.');
         }
         renderArchive(archiveData.semesters);
+        return archiveData.semesters;
     }
 
     function renderArchive(archivedSemesters) {
@@ -71,7 +92,7 @@ function initializeSemesterArchive(role, onChange) {
         const header = document.createElement('div');
         header.className = 'flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 p-4';
         const titleBlock = document.createElement('div');
-        const title = document.createElement('h2');
+        const title = document.createElement('h3');
         title.className = 'font-bold text-slate-900';
         title.textContent = semester.name;
         const date = document.createElement('p');
@@ -82,70 +103,110 @@ function initializeSemesterArchive(role, onChange) {
         const restoreButton = document.createElement('button');
         restoreButton.type = 'button';
         restoreButton.className = 'rounded-lg bg-stone-100 px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-200 disabled:cursor-not-allowed disabled:opacity-50';
-        restoreButton.textContent = 'Restore Term';
         restoreButton.disabled = !semester.courses?.some(course => course.canRestore);
+        const partialRestore = isStudent && !restoreButton.disabled && semester.courses.some(course => !course.canRestore);
+        restoreButton.textContent = partialRestore ? 'Restore Available Courses' : 'Restore Term';
         restoreButton.addEventListener('click', () => restoreSemester(semester, restoreButton));
         header.append(titleBlock, restoreButton);
 
         const courses = document.createElement('div');
         courses.className = 'space-y-3 p-4';
-        (semester.courses || []).forEach(archive => courses.appendChild(renderArchivedCourse(archive)));
+        (semester.courses || []).forEach(archive => courses.appendChild(renderArchivedCourse(archive, semester.name)));
         card.append(header, courses);
         return card;
     }
 
-    function renderArchivedCourse(archive) {
+    function renderArchivedCourse(archive, semesterName) {
         const course = archive.snapshot?.course || {};
-        const card = document.createElement('section');
-        card.className = 'rounded-xl border border-stone-200 bg-stone-50 p-3';
-        const heading = document.createElement('h3');
-        heading.className = 'text-sm font-bold text-maroon-900';
+        const card = document.createElement('details');
+        card.setAttribute('name', 'archived-course');
+        card.className = 'archive-course rounded-xl border border-stone-200 bg-stone-50';
+        const summary = document.createElement('summary');
+        summary.className = 'cursor-pointer p-3 text-sm font-bold text-maroon-900';
+        const heading = document.createElement('h4');
+        heading.className = 'inline';
         heading.textContent = `${course.code || 'Course'} · ${course.title || 'Untitled course'}`;
+        if (isStudent && archive.restoreBlockedReason) {
+            const reason = document.createElement('span');
+            reason.className = 'block mt-1 text-xs font-medium text-stone-600';
+            if (archive.restoreBlockedReason === 'professor_archive') {
+                const professorTerm = archive.professorArchiveTermName;
+                const label = professorTerm && professorTerm !== semesterName
+                    ? `Archived by your professor under “${professorTerm}”.`
+                    : 'Archived by your professor.';
+                reason.textContent = `${label} Only your professor can reopen this class.`;
+            } else {
+                reason.textContent = 'This enrollment is no longer available to restore.';
+            }
+            heading.appendChild(reason);
+        }
+        summary.appendChild(heading);
 
+        const content = document.createElement('div');
+        content.className = 'overflow-x-auto px-3 pb-4';
+        const disclosureBody = document.createElement('div');
+        disclosureBody.className = 'archive-course-body';
+        disclosureBody.appendChild(content);
         const details = document.createElement('p');
-        details.className = 'mt-1 text-xs text-stone-600';
+        details.className = 'text-xs text-stone-600';
+        content.appendChild(details);
+        card.append(summary, disclosureBody);
         if (isStudent) {
-            const grade = course.result?.grade;
-            const status = course.result?.status || 'Not available';
+            const result = archive.snapshot?.result ?? course.result;
+            const grade = result?.grade;
+            const status = result?.status || 'Not available';
             details.textContent = `${Number(course.units || 0).toFixed(1)} units · Final grade: ${formatGrade(grade)} · ${status}`;
-            card.append(heading, details);
             return card;
         }
 
         const students = Array.isArray(course.students) ? course.students : [];
         details.textContent = `${students.length} ${students.length === 1 ? 'student' : 'students'} · ${Number(course.components?.length || 0)} grading components`;
-        card.append(heading, details);
         if (students.length > 0) {
-            const table = document.createElement('table');
-            table.className = 'mt-3 w-full text-left text-xs';
-            const thead = document.createElement('thead');
-            thead.className = 'text-[10px] uppercase tracking-wide text-stone-500';
-            const headerRow = document.createElement('tr');
-            ['Student', 'Final grade', 'Status'].forEach(label => {
-                const th = document.createElement('th');
-                th.scope = 'col';
-                th.className = 'px-2 py-1';
-                th.textContent = label;
-                headerRow.appendChild(th);
-            });
-            thead.appendChild(headerRow);
-            const tbody = document.createElement('tbody');
-            tbody.className = 'divide-y divide-stone-200';
-            students.forEach(student => {
-                const row = document.createElement('tr');
-                [student.student || 'Student', formatGrade(student.grade), student.status || 'Not available']
-                    .forEach(value => {
-                        const td = document.createElement('td');
-                        td.className = 'px-2 py-2 text-stone-700';
-                        td.textContent = value;
-                        row.appendChild(td);
-                    });
-                tbody.appendChild(row);
-            });
-            table.append(thead, tbody);
-            card.appendChild(table);
+            const tables = document.createElement('div');
+            tables.className = 'archive-student-tables';
+            if (students.length > 12) {
+                const middle = Math.ceil(students.length / 2);
+                tables.append(
+                    renderStudentTable(students.slice(0, middle), `Students 1–${middle}`),
+                    renderStudentTable(students.slice(middle), `Students ${middle + 1}–${students.length}`),
+                );
+            } else {
+                tables.appendChild(renderStudentTable(students, 'Student grades'));
+            }
+            content.appendChild(tables);
         }
         return card;
+    }
+
+    function renderStudentTable(students, label) {
+        const table = document.createElement('table');
+        table.className = 'w-full text-left text-xs';
+        table.setAttribute('aria-label', label);
+        const thead = document.createElement('thead');
+        thead.className = 'text-[10px] uppercase tracking-wide text-stone-500';
+        const headerRow = document.createElement('tr');
+        for (const column of ['Student', 'Final grade', 'Status']) {
+            const th = document.createElement('th');
+            th.scope = 'col';
+            th.className = 'px-2 py-1';
+            th.textContent = column;
+            headerRow.appendChild(th);
+        }
+        thead.appendChild(headerRow);
+        const tbody = document.createElement('tbody');
+        tbody.className = 'divide-y divide-stone-200';
+        for (const student of students) {
+            const row = document.createElement('tr');
+            for (const value of [student.student || 'Student', formatGrade(student.grade), student.status || 'Not available']) {
+                const td = document.createElement('td');
+                td.className = 'px-2 py-2 text-stone-700';
+                td.textContent = value;
+                row.appendChild(td);
+            }
+            tbody.appendChild(row);
+        }
+        table.append(thead, tbody);
+        return table;
     }
 
     function formatArchiveDate(value) {
@@ -159,100 +220,38 @@ function initializeSemesterArchive(role, onChange) {
             : '—';
     }
 
-    async function loadActiveCourses() {
-        const activePath = isStudent ? '/student/dashboard' : '/professor/standings';
-        const activeData = await window.API.get(activePath);
-        if (!Array.isArray(activeData.courses)) {
-            throw new Error('The active course list returned invalid data.');
-        }
-        if (isStudent) window.API.setCsrfToken(activeData.csrfToken);
-        return activeData.courses.filter(course => {
-            const id = Number(isStudent ? course.enrollmentId : course.id);
-            return Number.isInteger(id) && id > 0;
-        });
-    }
-
-    async function openArchiveDialog() {
-        const kind = isStudent ? 'courses' : 'classes';
-        archiveButton.disabled = true;
-        archiveButtonLabel.textContent = `Loading active ${kind}…`;
-        sessionStatus.textContent = '';
-
-        let activeCourses;
-        try {
-            activeCourses = await loadActiveCourses();
-        } catch (error) {
-            if (error.status === 401) {
-                window.location.replace('index.html');
-                return;
-            }
-            sessionStatus.textContent = `Could not load active ${kind}. ${error.message || 'Please try again.'}`;
-            return;
-        } finally {
-            archiveButton.disabled = false;
-            archiveButtonLabel.textContent = 'Archive Active Term';
-        }
-
-        if (pane.classList.contains('hidden')) return;
-
-        if (activeCourses.length === 0) {
-            sessionStatus.textContent = `No active ${kind} to archive.`;
-            return;
-        }
-
+    function openArchiveDialog() {
         archiveForm.reset();
         archiveError.textContent = '';
-        archiveCourseList.replaceChildren();
-        activeCourses.forEach(course => {
-            const id = isStudent ? course.enrollmentId : course.id;
-            const label = document.createElement('label');
-            label.className = 'flex cursor-pointer items-start gap-2 text-xs text-stone-700';
-            const checkbox = document.createElement('input');
-            checkbox.type = 'checkbox';
-            checkbox.name = 'archive-course';
-            checkbox.value = String(id);
-            checkbox.checked = true;
-            checkbox.className = 'mt-0.5 accent-maroon-900';
-            const text = document.createElement('span');
-            const code = course.code || 'Course';
-            const title = course.title || 'Untitled course';
-            text.textContent = isStudent
-                ? `${code} · ${title} (${Number(course.units || 0).toFixed(1)} units)`
-                : `${code} · ${title} (${course.students?.length || 0} students)`;
-            label.append(checkbox, text);
-            archiveCourseList.appendChild(label);
-        });
+        sessionStatus.textContent = '';
         archiveDialog.showModal();
         archiveNameInput.focus();
     }
 
-    async function archiveSelectedTerm(event) {
+    async function archiveActiveTerm(event) {
         event.preventDefault();
-        if (!archiveForm.reportValidity()) return;
+        if (archiveSubmit.disabled || !archiveForm.reportValidity()) return;
 
         const semesterName = archiveNameInput.value.trim();
-        const selectedIds = [...archiveCourseList.querySelectorAll('input[name="archive-course"]:checked')]
-            .map(input => Number(input.value));
-        if (!semesterName || selectedIds.length === 0) {
-            archiveError.textContent = 'Enter a term name and select at least one course or class.';
+        if (!semesterName) {
+            archiveError.textContent = 'Enter a term name.';
             return;
         }
 
         archiveSubmit.disabled = true;
         archiveButton.disabled = true;
         archiveError.textContent = '';
-        sessionStatus.textContent = 'Archiving selected courses…';
+        sessionStatus.textContent = 'Archiving the active semester…';
         let archived = false;
         try {
             const path = isStudent ? '/student/semesters/archive' : '/professor/semesters/archive';
-            const payload = isStudent
-                ? { semesterName, enrollmentIds: selectedIds }
-                : { semesterName, templateIds: selectedIds };
-            await window.API.post(path, payload);
+            const result = await window.API.post(path, { semesterName });
             archived = true;
             archiveDialog.close();
             await refreshAfterChange();
-            sessionStatus.textContent = `Archived ${selectedIds.length} ${isStudent ? 'course' : 'class'}${selectedIds.length === 1 ? '' : 'es'} as “${semesterName}”.`;
+            const count = result.courses.length;
+            const items = isStudent ? (count === 1 ? 'course' : 'courses') : (count === 1 ? 'class' : 'classes');
+            sessionStatus.textContent = `Archived ${count} ${items} as “${semesterName}”.`;
         } catch (error) {
             if (archived) {
                 sessionStatus.textContent = `Term archived, but some data could not refresh: ${error.message || 'reload this page.'}`;
@@ -267,22 +266,44 @@ function initializeSemesterArchive(role, onChange) {
     }
 
     async function restoreSemester(semester, button) {
-        if (!window.confirm(`Restore “${semester.name}” to your active ${isStudent ? 'courses' : 'classes'}?`)) return;
+        const unavailable = isStudent ? semester.courses.filter(course => !course.canRestore).length : 0;
+        const confirmation = unavailable > 0
+            ? `Restore available courses from “${semester.name}”? ${unavailable} ${unavailable === 1 ? 'course' : 'courses'} will stay archived.`
+            : `Restore “${semester.name}” to your active ${isStudent ? 'courses' : 'classes'}?`;
+        if (!window.confirm(confirmation)) return;
 
         button.disabled = true;
         sessionStatus.textContent = 'Restoring term…';
         let restored = false;
         try {
             const path = isStudent ? '/student/semesters/restore' : '/professor/semesters/restore';
-            await window.API.post(path, { semesterName: semester.name });
+            const result = await window.API.post(path, { semesterName: semester.name });
             restored = true;
             await refreshAfterChange();
-            sessionStatus.textContent = `Restored “${semester.name}”.`;
+            if (isStudent && Number.isInteger(result?.restoredCourses)) {
+                const { restoredCourses, blockedCourses = 0 } = result;
+                const summary = `Restored ${restoredCourses} ${restoredCourses === 1 ? 'course' : 'courses'} from “${semester.name}”.`;
+                const blocked = blockedCourses === 1 ? 'course remains' : 'courses remain';
+                sessionStatus.textContent = blockedCourses > 0
+                    ? `${summary} ${blockedCourses} ${blocked} archived by your professor.`
+                    : summary;
+            } else {
+                sessionStatus.textContent = `Restored “${semester.name}”.`;
+            }
         } catch (error) {
-            sessionStatus.textContent = restored
+            let message = restored
                 ? `Term restored, but some data could not refresh: ${error.message || 'reload this page.'}`
                 : (error.message || 'Could not restore this term. Please try again.');
-            button.disabled = !semester.courses?.some(course => course.canRestore);
+            if (isStudent && error.status === 409 && error.data?.restoreBlockedReason === 'professor_archive') {
+                try {
+                    await loadArchivedTerms();
+                } catch {
+                    message += ' Reload this page to see the latest restore options.';
+                }
+            } else {
+                button.disabled = !semester.courses?.some(course => course.canRestore);
+            }
+            sessionStatus.textContent = message;
         }
     }
 
@@ -293,7 +314,7 @@ function initializeSemesterArchive(role, onChange) {
     }
 
     archiveButton.addEventListener('click', openArchiveDialog);
-    archiveForm.addEventListener('submit', archiveSelectedTerm);
+    archiveForm.addEventListener('submit', archiveActiveTerm);
     archiveDialog.querySelector('[data-close-archive-dialog]').addEventListener('click', () => archiveDialog.close());
 
     return { show, hide };
