@@ -31,16 +31,7 @@ function isValidStudentAnalytics(analytics) {
 async function bootstrapStudentDashboard() {
     switchTab(window.location.hash.slice(1) || 'dashboard', false);
     try {
-        const session = await API.session();
-        if (!session.authenticated) {
-            window.location.replace('index.html');
-            return;
-        }
-        const professor = session.user.roleId === 2 || session.user.role.toLowerCase() === 'professor';
-        if (professor) {
-            window.location.replace('professor_dashboard.html' + (window.location.hash === '#archive' ? '#archive' : ''));
-            return;
-        }
+        if (!await ProtectedPage.requireSession()) return;
 
         semesterArchive = initializeSemesterArchive('student', async () => {
             await dashboardReady;
@@ -725,12 +716,7 @@ async function logoutStudent() {
         }
     }
 
-    try {
-        await API.post('/auth/logout', {});
-    } catch {
-        // The session may already be gone.
-    }
-    window.location.href = 'index.html';
+    await ProtectedPage.logout();
 }
 
 function renderStudentTrendChart() {

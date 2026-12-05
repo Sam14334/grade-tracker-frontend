@@ -41,17 +41,8 @@ function professorTabFromLocation() {
 async function bootstrapProfessorDashboard() {
     switchProfessorTab(professorTabFromLocation(), false);
     try {
-        const session = await API.session();
-        if (!session.authenticated) {
-            window.location.replace('index.html');
-            return;
-        }
-        const professor = session.user.roleId === 2 || session.user.role.toLowerCase() === 'professor';
-        if (!professor) {
-            window.location.replace('student_dashboard.html' + (window.location.hash === '#archive' ? '#archive' : ''));
-            return;
-        }
-        API.setCsrfToken(session.csrfToken);
+        const session = await ProtectedPage.requireSession();
+        if (!session) return;
 
         const displayName = session.user.fullName || session.user.email;
         document.getElementById('userInitial').textContent = displayName.charAt(0).toUpperCase();
@@ -108,7 +99,7 @@ function initProfessorDashboard() {
     for (const id of ['publishedTemplatesList', 'cancelEditingLink']) {
         document.getElementById(id).addEventListener('click', followTemplateLink);
     }
-    document.getElementById('logoutBtn').addEventListener('click', logoutProfessor);
+    document.getElementById('logoutBtn').addEventListener('click', ProtectedPage.logout);
     setInterval(refreshStandings, 15000);
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) refreshStandings();
@@ -1030,13 +1021,4 @@ function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, character => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     })[character]);
-}
-
-async function logoutProfessor() {
-    try {
-        await API.post('/auth/logout', {});
-    } catch {
-        // The session may already be gone.
-    }
-    window.location.href = 'index.html';
 }
