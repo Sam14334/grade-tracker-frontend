@@ -4,12 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Academic Grade Tracker - Interactive Dashboard</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="js/tailwind-app.js"></script>
+    <link rel="stylesheet" href="css/tailwind-app.css?v=20261204-3">
+    <link rel="stylesheet" href="css/diagnostics.css?v=20261204-3">
+    <link rel="stylesheet" href="css/semester-archive.css">
+    <link rel="stylesheet" href="css/scholarship-risk.css?v=20261204-1">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
-    <link rel="stylesheet" href="css/app.css">
+    <link rel="stylesheet" href="css/app.css?v=20261204-4">
+    <link rel="stylesheet" href="css/sidebar.css?v=20261204-7">
+    <link rel="stylesheet" href="css/dashboard-typography.css?v=20261204-1">
+    <script defer src="js/sidebar.js?v=20261204-5"></script>
 </head>
 <body class="bg-[#f8f6f2] text-slate-800 font-sans min-h-screen flex flex-col antialiased">
 
@@ -27,7 +32,12 @@
                 <span id="userNameDisplay" class="font-semibold text-xs sm:text-sm"></span>
             </div>
 
-            <button type="button" id="logoutBtn" class="text-xs font-semibold text-maroon-200 hover:text-white transition flex items-center space-x-1.5">
+            <button type="button" id="scholarshipRiskButton" class="text-xs font-semibold text-maroon-200 hover:text-white transition flex items-center space-x-1.5" aria-label="Scholarship Risk" aria-haspopup="dialog">
+                <i class="fa-solid fa-shield-heart" aria-hidden="true"></i>
+                <span>Scholarship Risk</span>
+            </button>
+
+            <button type="button" id="logoutBtn" class="text-xs font-semibold text-maroon-200 hover:text-white transition flex items-center space-x-1.5" aria-label="Logout">
                 <i class="fa-solid fa-right-from-bracket"></i>
                 <span>Logout</span>
             </button>
@@ -35,30 +45,43 @@
     </header>
 
     <div class="flex flex-1 w-full">
-        <aside class="w-64 bg-[#f1ede6] border-r border-stone-300 p-4 shrink-0 flex flex-col justify-between hidden md:flex no-print">
+        <aside id="app-sidebar" class="app-sidebar app-sidebar--student bg-[#f1ede6] border-r border-stone-300 p-4 shrink-0 flex flex-col justify-between hidden md:flex no-print">
             <div class="space-y-1">
                 <button onclick="switchTab('dashboard')" id="nav-dashboard" class="w-full text-left px-4 py-3 rounded-xl font-bold text-xs flex items-center space-x-3 bg-maroon-100 text-maroon-900 border border-maroon-200">
-                    <i class="fa-solid fa-table-cells-large text-sm"></i>
+                    <i class="fa-solid fa-table-cells-large" aria-hidden="true"></i>
                     <span>Dashboard</span>
                 </button>
 
                 <button onclick="switchTab('grades')" id="nav-grades" class="w-full text-left px-4 py-3 rounded-xl font-medium text-xs text-stone-700 hover:bg-stone-200/60 transition flex items-center space-x-3">
-                    <i class="fa-solid fa-pen-to-square text-sm"></i>
+                    <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                     <span>Grade Entry & Calculator</span>
                 </button>
 
                 <button onclick="switchTab('templates')" id="nav-templates" class="w-full text-left px-4 py-3 rounded-xl font-medium text-xs text-stone-700 hover:bg-stone-200/60 transition flex items-center space-x-3">
-                    <i class="fa-solid fa-sliders text-sm"></i>
+                    <i class="fa-solid fa-sliders" aria-hidden="true"></i>
                     <span>Professor Templates</span>
+                </button>
+
+                <button type="button" id="nav-archive" onclick="switchTab('archive')" class="w-full text-left px-4 py-3 rounded-xl font-medium text-xs text-stone-700 hover:bg-stone-200/60 transition flex items-center space-x-3">
+                    <i class="fa-solid fa-box-archive" aria-hidden="true"></i>
+                    <span>Semester Archive</span>
                 </button>
             </div>
 
-            <div class="pt-4 border-t border-stone-300/80 text-[11px] text-stone-500 font-medium">
+            <div class="sidebar-expanded-only pt-4 border-t border-stone-300/80 text-[11px] text-stone-500 font-medium">
                 <p>Student Account</p>
             </div>
         </aside>
+        <button type="button" class="sidebar-toggle" aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse sidebar" hidden></button>
 
-        <main class="flex-1 p-6 sm:p-8 space-y-6 max-w-7xl">
+        <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-7 space-y-6">
+
+            <nav class="flex flex-wrap gap-2 md:hidden no-print" aria-label="Student navigation">
+                <button type="button" id="mobile-dashboard" onclick="switchTab('dashboard')" class="flex-1 rounded-xl bg-maroon-900 text-white px-3 py-2 text-xs font-bold">Dashboard</button>
+                <button type="button" id="mobile-grades" onclick="switchTab('grades')" class="flex-1 rounded-xl bg-stone-200 text-stone-700 px-3 py-2 text-xs font-bold">Grade Entry</button>
+                <button type="button" id="mobile-templates" onclick="switchTab('templates')" class="flex-1 rounded-xl bg-stone-200 text-stone-700 px-3 py-2 text-xs font-bold">Professor Templates</button>
+                <button type="button" id="mobile-archive" onclick="switchTab('archive')" class="flex-1 rounded-xl bg-stone-200 text-stone-700 px-3 py-2 text-xs font-bold">Semester Archive</button>
+            </nav>
 
             <div class="flex items-center justify-between pb-2 border-b border-stone-300/60">
                 <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Welcome, <span id="welcomeName"></span>!</h2>
@@ -74,7 +97,7 @@
 
             <div id="tab-content-dashboard" class="space-y-6">
 
-                <div id="ruleDiagnosticBox" class="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-2xl flex items-start space-x-3 shadow-sm transition-all duration-300">
+                <div id="ruleDiagnosticBox" class="bg-white border border-stone-200 p-4 rounded-2xl flex items-start space-x-3 transition-all duration-300">
                     <i class="fa-solid fa-award text-amber-600 text-lg mt-0.5"></i>
                     <div class="text-xs text-amber-900 space-y-1 w-full">
                         <div class="flex items-center justify-between">
@@ -91,21 +114,6 @@
                     </div>
                 </div>
 
-                <div class="bg-white p-5 sm:p-6 rounded-3xl border border-stone-200 shadow-sm space-y-3 print-card">
-                    <div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
-                        <div>
-                            <h3 class="font-bold text-slate-800 text-base">
-                                <i class="fa-solid fa-stethoscope text-maroon-800 mr-2"></i>Rule-Based Diagnostic Insights
-                            </h3>
-                            <p class="mt-1 text-xs text-stone-500">Client-side analysis of your saved scores and this course&rsquo;s grading weights.</p>
-                        </div>
-                        <span class="text-[10px] font-semibold text-stone-400 sm:pt-1">Updates live while you edit scores</span>
-                    </div>
-                    <div id="studentDiagnostics" aria-live="polite">
-                        <p class="rounded-2xl border border-stone-200 bg-stone-50 p-3 text-[11px] font-semibold text-stone-600">Diagnostics will appear once you have saved assessment scores.</p>
-                    </div>
-                </div>
-
                 <div role="region" aria-labelledby="studentAnalyticsTitle" class="bg-white p-5 sm:p-6 rounded-3xl border border-stone-200 shadow-sm space-y-5 print-card">
                     <div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
                         <div>
@@ -114,7 +122,13 @@
                             </h3>
                             <p class="mt-1 text-xs text-stone-500">Compare saved subject grades with your targets. Lower grades are better.</p>
                         </div>
-                        <span class="text-[10px] font-semibold text-stone-400 sm:pt-1">Uses saved course data</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-[10px] font-semibold text-stone-400">Uses saved course data</span>
+                            <button type="button" id="expandStudentChartButton" aria-haspopup="dialog" aria-controls="studentChartDialog" disabled class="inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50">
+                                <i class="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i>
+                                <span>Expand chart</span>
+                            </button>
+                        </div>
                     </div>
 
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Grade summary">
@@ -138,48 +152,60 @@
                     <p class="text-[11px] text-stone-500" role="note">Summary totals use saved enrolled courses. In-progress courses and temporary Grade Entry rows are excluded from the GWA.</p>
                     <div id="student_trend_chart" class="w-full min-h-[18rem]" role="img" aria-label="Chart comparing current subject grades with target grades"></div>
                 </div>
+
+                <details class="rba-panel rba-disclosure print-card" aria-labelledby="studentDiagnosticsTitle">
+                    <summary class="rba-disclosure-toggle">
+                        <h3 id="studentDiagnosticsTitle">
+                            Analysis
+                            <span class="rba-finding-count" hidden></span>
+                        </h3>
+                    </summary>
+                    <div class="rba-disclosure-content" id="studentDiagnostics" aria-live="polite">
+                        <p class="rba-placeholder">Diagnostics will appear once you have saved assessment scores.</p>
+                    </div>
+                </details>
             </div>
 
             <div id="tab-content-grades" class="hidden space-y-6">
-                <div class="bg-white p-6 rounded-3xl border border-stone-200 shadow-sm space-y-4">
-                    <div class="flex items-center justify-between">
+                <div class="bg-white p-3 sm:p-4 rounded-xl border border-stone-200 shadow-sm space-y-3">
+                    <div class="flex flex-col gap-3">
                         <div>
-                            <h3 class="font-bold text-slate-800 text-lg">Input & Calculate Subject Grades</h3>
+                            <h3 class="text-sm font-extrabold text-slate-800"><i class="fa-solid fa-award text-maroon-800 mr-1.5"></i>Input & Calculate Subject Grades</h3>
                             <p class="text-xs text-stone-500">Click a course to enter component scores. Target grades save when changed and are used by the exam predictor. Courses with pending exams or missing coursework are excluded from GWA; manually added rows last until you reload.</p>
                         </div>
-                        <button onclick="recalculateGradesAndStats()" class="px-5 py-2.5 bg-maroon-900 hover:bg-maroon-800 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center space-x-2">
+                        <button onclick="recalculateGradesAndStats()" class="self-start px-3 py-1.5 bg-maroon-900 hover:bg-maroon-800 text-white font-bold text-xs rounded-lg shadow-sm transition flex items-center space-x-2">
                             <i class="fa-solid fa-rotate"></i>
                             <span>Update Statistics</span>
                         </button>
                     </div>
 
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse text-xs">
+                    <div class="overflow-x-auto rounded-lg border border-stone-200">
+                        <table class="student-grade-table w-full min-w-[900px] border-collapse text-left text-xs">
                             <thead>
-                                <tr class="bg-stone-100 text-stone-600 font-bold border-b border-stone-200">
-                                    <th class="p-3">Course Code</th>
-                                    <th class="p-3">Course Title</th>
-                                    <th class="p-3">Units</th>
-                                    <th class="p-3">Grade Scale (1.00 - 5.00)</th>
-                                    <th class="p-3">Target Grade (1.00 - 3.00)</th>
-                                    <th class="p-3">Status Diagnostic</th>
-                                    <th class="p-3 text-center">Action</th>
+                                <tr class="border-b border-stone-200 bg-stone-50 text-[11px] font-bold uppercase tracking-wide text-stone-600">
+                                    <th scope="col" class="p-3">Course Code</th>
+                                    <th scope="col" class="p-3">Course Title</th>
+                                    <th scope="col" class="p-3">Units</th>
+                                    <th scope="col" class="p-3">Grade Scale (1.00 - 5.00)</th>
+                                    <th scope="col" class="p-3">Target Grade (1.00 - 3.00)</th>
+                                    <th scope="col" class="p-3">Status Diagnostic</th>
+                                    <th scope="col" class="p-3 text-center">Action</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-stone-200 text-slate-700" id="gradeInputTableBody">
+                            <tbody class="divide-y divide-stone-100 text-slate-700" id="gradeInputTableBody">
                             </tbody>
                         </table>
                     </div>
 
                     <div class="p-4 bg-stone-50 rounded-2xl border border-stone-200 flex flex-wrap items-center justify-between gap-4">
-                        <div class="flex space-x-6 text-xs">
-                            <div>
+                        <div class="flex flex-wrap items-baseline gap-x-6 gap-y-2 text-xs">
+                            <div class="flex items-baseline gap-1">
                                 <span class="text-stone-500 font-medium">Total Units:</span>
-                                <span class="font-bold text-slate-800 ml-1" id="totalUnitsDisplay">0.0</span>
+                                <span class="font-bold text-slate-800" id="totalUnitsDisplay">0.0</span>
                             </div>
-                            <div>
+                            <div class="flex items-baseline gap-1">
                                 <span class="text-stone-500 font-medium">Calculated GWA:</span>
-                                <span class="font-black text-maroon-900 ml-1 text-sm" id="calcGwaVal">--</span>
+                                <span class="font-black text-maroon-900" id="calcGwaVal">--</span>
                             </div>
                         </div>
 
@@ -207,16 +233,142 @@
 
                 <div class="space-y-4">
                     <h3 class="font-bold text-slate-800 text-base">Enrolled Professor Templates</h3>
-                    <div class="space-y-3" id="enrolledTemplatesList"></div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4" id="enrolledTemplatesList"></div>
                 </div>
             </div>
+
+            <section id="tab-content-archive" class="hidden space-y-4" aria-labelledby="archive-title">
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-stone-300/60">
+                    <div>
+                        <h2 id="archive-title" class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Semester Archive</h2>
+                        <p class="mt-0.5 text-xs text-stone-500">Browse past semesters, final grades, and assessment breakdowns.</p>
+                    </div>
+                    <button type="button" id="archive-active-term" disabled class="rounded-lg border border-stone-300 bg-maroon-900 px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:border-stone-300 disabled:bg-stone-200 disabled:text-stone-500 disabled:opacity-100">
+                        <i class="fa-solid fa-box-archive mr-1" aria-hidden="true"></i><span id="archive-active-term-label">Loading archive…</span>
+                    </button>
+                </div>
+
+                <p id="archive-session-status" class="empty:hidden text-xs text-stone-600" role="status">Loading archived terms…</p>
+
+                <dl id="archive-summary" class="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Archive summary">
+                    <div class="rounded-2xl border border-stone-200 bg-stone-50 p-4">
+                        <dt class="text-[10px] font-bold uppercase tracking-wide text-stone-500">Archived Terms</dt>
+                        <dd id="archive-stat-terms" class="mt-1 text-2xl font-black text-maroon-900">—</dd>
+                    </div>
+                    <div class="rounded-2xl border border-stone-200 bg-stone-50 p-4">
+                        <dt class="text-[10px] font-bold uppercase tracking-wide text-stone-500">Archived Courses</dt>
+                        <dd id="archive-stat-courses" class="mt-1 text-2xl font-black text-maroon-900">—</dd>
+                    </div>
+                    <div class="rounded-2xl border border-stone-200 bg-stone-50 p-4">
+                        <dt class="text-[10px] font-bold uppercase tracking-wide text-stone-500">Restorable Courses</dt>
+                        <dd id="archive-stat-restorable" class="mt-1 text-2xl font-black text-maroon-900">—</dd>
+                    </div>
+                </dl>
+
+                <section id="archive-records" class="space-y-3" aria-label="Archived semesters"></section>
+                <dialog id="archive-term-dialog" aria-labelledby="archive-term-dialog-title" class="w-[calc(100%_-_2rem)] max-w-lg rounded-2xl border border-stone-200 bg-white p-0 text-slate-800 shadow-xl backdrop:bg-slate-950/50">
+                    <form id="archive-term-form" class="space-y-4 p-5">
+                        <div>
+                            <h2 id="archive-term-dialog-title" class="text-lg font-bold text-slate-900">Archive active semester</h2>
+                            <p class="mt-1 text-xs text-stone-500">All your currently active courses will move into Semester Archive under this term name.</p>
+                        </div>
+                        <label for="archive-term-name" class="block text-xs font-semibold text-stone-700">Term name</label>
+                        <input id="archive-term-name" name="semesterName" required maxlength="100" autocomplete="off" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-maroon-800 focus:outline-none" placeholder="e.g. First Semester 2026–2027">
+                        <p id="archive-term-error" class="text-xs text-rose-700" role="alert"></p>
+                        <div class="flex justify-end gap-2">
+                            <button type="button" data-close-archive-dialog class="rounded-lg bg-stone-100 px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-200">Cancel</button>
+                            <button type="submit" id="archive-term-submit" class="rounded-lg bg-maroon-900 px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">Archive Semester</button>
+                        </div>
+                    </form>
+                </dialog>
+            </section>
 
         </main>
     </div>
 
+    <dialog id="scholarshipRiskDialog" class="scholarship-risk-dialog" aria-labelledby="scholarshipRiskTitle">
+        <div class="scholarship-risk-content">
+            <header class="scholarship-risk-header">
+                <div class="scholarship-risk-heading">
+                    <span class="scholarship-risk-icon" aria-hidden="true"><i class="fa-solid fa-shield-halved"></i></span>
+                    <div>
+                        <h2 id="scholarshipRiskTitle">Scholarship Risk Alert</h2>
+                        <span id="scholarshipRiskBadge" class="scholarship-risk-badge" data-status="neutral">CHECKING</span>
+                    </div>
+                </div>
+                <button type="button" id="scholarshipRiskClose" class="scholarship-risk-close" aria-label="Close scholarship risk alert">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+
+            <section class="scholarship-risk-summary" aria-label="Scholarship risk summary">
+                <div class="scholarship-risk-gauge">
+                    <span id="scholarshipRiskGwa">--</span>
+                    <small>Est. GWA</small>
+                </div>
+                <div class="scholarship-risk-metric">
+                    <span>Retention Cutoff</span>
+                    <strong id="scholarshipRiskCutoff">≤ 2.00</strong>
+                    <small id="scholarshipRiskCutoffNote">Default cutoff; update your GWA target if needed.</small>
+                </div>
+                <div class="scholarship-risk-metric">
+                    <span>Gap to Safe</span>
+                    <strong id="scholarshipRiskGap">--</strong>
+                    <small id="scholarshipRiskGapNote">Compared with the cutoff</small>
+                </div>
+                <div class="scholarship-risk-metric">
+                    <span>Risk Level</span>
+                    <strong id="scholarshipRiskLevel">Need scores</strong>
+                    <small id="scholarshipRiskSubjects">No finalized subjects yet</small>
+                </div>
+            </section>
+
+            <section class="scholarship-risk-courses" aria-labelledby="scholarshipRiskCoursesTitle">
+                <div class="scholarship-risk-section-heading">
+                    <h3 id="scholarshipRiskCoursesTitle">Courses Impacting Scholarship</h3>
+                    <span>Current term</span>
+                </div>
+                <div id="scholarshipRiskCourseList" class="scholarship-risk-course-list"></div>
+                <p id="scholarshipRiskEmpty" class="scholarship-risk-empty" hidden>
+                    Course risk details will appear after grades are available.
+                </p>
+            </section>
+
+            <p id="scholarshipRiskStorageStatus" class="scholarship-risk-storage-status" role="status" hidden></p>
+
+            <footer class="scholarship-risk-footer">
+                <label class="scholarship-risk-optout">
+                    <input type="checkbox" id="scholarshipRiskDontShow">
+                    <span>Don't show this automatically again</span>
+                </label>
+                <div class="scholarship-risk-actions">
+                    <button type="button" id="scholarshipRiskDismiss" class="scholarship-risk-dismiss">Dismiss</button>
+                    <button type="button" id="scholarshipRiskReview" class="scholarship-risk-review">Review Scores</button>
+                </div>
+            </footer>
+        </div>
+    </dialog>
+
+    <dialog id="studentChartDialog" class="student-chart-dialog" aria-labelledby="studentChartDialogTitle">
+        <div class="student-chart-dialog__content">
+            <header class="student-chart-dialog__header">
+                <div>
+                    <p class="student-chart-dialog__eyebrow">Student analytics</p>
+                    <h2 id="studentChartDialogTitle">Subject GWA Analytics</h2>
+                    <p>Compare your saved subject grades with your targets. Lower grades are better.</p>
+                </div>
+                <button type="button" id="closeStudentChartDialog" class="student-chart-dialog__close" aria-label="Close expanded chart" autofocus>
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+            <div id="student_trend_chart_expanded" class="student-chart-dialog__chart" role="img" aria-label="Expanded chart comparing current subject grades with target grades"></div>
+        </div>
+    </dialog>
+
     <script src="js/config.js"></script>
     <script src="js/api.js"></script>
-    <script src="js/student-dashboard.js?v=20261121-1"></script>
-    <script type="module" src="js/rba/student-dashboard.js?v=20261121-1"></script>
+    <script src="js/archive/semester-archive.js?v=20261204-11"></script>
+    <script src="js/student-dashboard.js?v=20261204-11"></script>
+    <script type="module" src="js/rba/student-dashboard.js?v=20261204-3"></script>
 </body>
 </html>

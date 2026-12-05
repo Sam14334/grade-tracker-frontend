@@ -1,0 +1,109 @@
+.sidebar-toggle {
+    display: none;
+}
+
+.app-sidebar {
+    --sidebar-width: 14rem;
+    --sidebar-collapsed-width: 4rem;
+    width: var(--sidebar-width);
+}
+
+@media (min-width: 64rem) {
+    .app-sidebar {
+        --sidebar-width: 15rem;
+    }
+}
+
+.app-sidebar--student {
+    --sidebar-width: 16rem;
+    --sidebar-collapsed-width: 4.875rem;
+    --sidebar-icon-size: .875rem;
+}
+
+.app-sidebar :is(a, button) > i {
+    flex: none;
+    font-size: var(--sidebar-icon-size, .6875rem);
+    line-height: 1;
+}
+
+@media screen and (min-width: 48rem) {
+    .app-sidebar {
+        position: sticky;
+        top: 3.5rem;
+        align-self: flex-start;
+        height: calc(100vh - 3.5rem);
+        height: calc(100dvh - 3.5rem);
+        overflow-x: hidden;
+        overflow-y: auto;
+        transition: width 220ms ease;
+    }
+
+    .app-sidebar[data-collapsed] {
+        width: var(--sidebar-collapsed-width);
+    }
+
+    .app-sidebar :is(a, button) > span,
+    .app-sidebar .sidebar-expanded-only {
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        transition: opacity 150ms ease;
+    }
+
+    .app-sidebar[data-collapsed] :is(a, button) > span,
+    .app-sidebar[data-collapsed] .sidebar-expanded-only {
+        opacity: 0;
+    }
+
+    .sidebar-toggle:not([hidden]) {
+        position: sticky;
+        /* Center the arrow in the viewport space below the 3.5rem header. */
+        top: calc(50dvh + .75rem);
+        z-index: 1;
+        display: grid;
+        place-items: center;
+        flex: none;
+        align-self: flex-start;
+        width: 2rem;
+        height: 2rem;
+        margin-inline: -1rem;
+        border: 1px solid #e7e5e4;
+        border-radius: 50%;
+        background: white;
+        color: #6b0820;
+        box-shadow: 0 1px 2px rgb(28 25 23 / 10%);
+        cursor: pointer;
+    }
+
+    .sidebar-toggle:hover {
+        background: #fdf2f4;
+    }
+
+    .sidebar-toggle:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 2px;
+    }
+
+    .sidebar-toggle::after {
+        content: '';
+        width: .5rem;
+        height: .5rem;
+        border-right: 2px solid currentColor;
+        border-bottom: 2px solid currentColor;
+        transform: translateX(.1rem) rotate(135deg);
+        transition: transform 180ms ease-out;
+    }
+
+    .sidebar-toggle[aria-expanded="false"]::after {
+        transform: translateX(-.1rem) rotate(315deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-sidebar,
+    .app-sidebar :is(a, button) > span,
+    .app-sidebar .sidebar-expanded-only,
+    .sidebar-toggle::after {
+        transition: none;
+    }
+}

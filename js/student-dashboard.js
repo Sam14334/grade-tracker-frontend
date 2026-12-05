@@ -1,13 +1,19 @@
 const periodLabels = { midterms: 'Midterms', finals: 'Finals' };
+const SCHOLARSHIP_DEFAULT_CUTOFF = 2.00;
+const studentTabs = ['dashboard', 'grades', 'templates', 'archive'];
 
 let dashboardData = null;
+let semesterArchive;
 let studentGradesData = [];
 let targetGwaGoal = null;
 let gwaGoalStorageKey = '';
+let scholarshipRiskSessionKey = '';
+let scholarshipRiskReviewEnrollmentId = null;
 let trendChartResizeTimer = null;
 let trendChartResizeListenerAttached = false;
 
 document.addEventListener("DOMContentLoaded", bootstrapStudentDashboard);
+window.addEventListener('popstate', () => switchTab(window.location.hash.slice(1) || 'dashboard', false));
 
 function isValidStudentAnalytics(analytics) {
     return analytics !== null && typeof analytics === 'object' &&
@@ -23,6 +29,7 @@ function isValidStudentAnalytics(analytics) {
 }
 
 async function bootstrapStudentDashboard() {
+    switchTab(window.location.hash.slice(1) || 'dashboard', false);
     try {
         const session = await API.session();
         if (!session.authenticated) {
@@ -31,26 +38,20 @@ async function bootstrapStudentDashboard() {
         }
         const professor = session.user.roleId === 2 || session.user.role.toLowerCase() === 'professor';
         if (professor) {
-            window.location.replace('professor_dashboard.html');
+            window.location.replace('professor_dashboard.html' + (window.location.hash === '#archive' ? '#archive' : ''));
             return;
         }
 
-        const data = await API.get('/student/dashboard');
-        if (!isValidStudentAnalytics(data.analytics)) {
-            throw new Error('The dashboard returned invalid analytics data. Please reload and try again.');
-        }
-        API.setCsrfToken(data.csrfToken);
-        dashboardData = data;
-        window.studentDashboardData = {
-            userId: data.user.userId,
-            csrfToken: data.csrfToken,
-            targetGrades: data.targetGrades,
-            gradeScale: data.gradeScale,
-            gradeScalePairs: data.gradeScalePairs,
-            enrolledCourses: data.courses
-        };
-
-        initStudentDashboard(data);
+        semesterArchive = initializeSemesterArchive('student', async () => {
+            await dashboardReady;
+            await loadStudentDashboardData();
+            renderEnrolledTemplates();
+            recalculateGradesAndStats(false);
+            emitRbaContext();
+        });
+        if (window.location.hash === '#archive') semesterArchive.show();
+        const dashboardReady = loadStudentDashboardData().then(initStudentDashboard);
+        await dashboardReady;
     } catch (error) {
         if (error.status === 401) {
             window.location.replace('index.html');
@@ -58,6 +59,40 @@ async function bootstrapStudentDashboard() {
         }
         showStudentAlert(error.message, 'error');
     }
+}
+
+async function loadStudentDashboardData() {
+    const data = await API.get('/student/dashboard');
+    if (!isValidStudentAnalytics(data.analytics) || !Array.isArray(data.courses)) {
+        throw new Error('The dashboard returned invalid data. Please reload this page.');
+    }
+    API.setCsrfToken(data.csrfToken);
+    dashboardData = data;
+    window.studentDashboardData = {
+        userId: data.user.userId,
+        csrfToken: data.csrfToken,
+        targetGrades: data.targetGrades,
+        gradeScale: data.gradeScale,
+        gradeScalePairs: data.gradeScalePairs,
+        enrolledCourses: data.courses
+    };
+
+    const temporaryRows = studentGradesData.filter(course => !course.enrollmentId);
+    studentGradesData = data.courses.map(course => ({
+        id: course.templateId,
+        enrollmentId: course.enrollmentId,
+        subject: course.code,
+        title: course.title,
+        grade: course.grade ?? null,
+        percentage: course.percentage ?? null,
+        gradedWeight: course.gradedWeight ?? 0,
+        gradeStatus: course.gradeStatus ?? 'Incomplete',
+        target: course.target,
+        units: course.units,
+        isTermArchived: course.isTermArchived === true
+    }));
+    studentGradesData.push(...temporaryRows);
+    return data;
 }
 
 function initStudentDashboard(data) {
@@ -78,18 +113,6 @@ function initStudentDashboard(data) {
         // The dashboard still works when browser storage is disabled.
     }
 
-    studentGradesData = data.courses.map(course => ({
-        id: course.templateId,
-        enrollmentId: course.enrollmentId,
-        subject: course.code,
-        title: course.title,
-        grade: course.grade ?? null,
-        percentage: course.percentage ?? null,
-        gradeStatus: course.gradeStatus ?? 'Incomplete',
-        target: course.target,
-        units: course.units
-    }));
-
     const goalInput = document.getElementById('thresholdSettingInput');
     if (targetGwaGoal !== null) goalInput.value = targetGwaGoal.toFixed(2);
     document.getElementById('gwaGoalForm').addEventListener('submit', event => {
@@ -99,6 +122,7 @@ function initStudentDashboard(data) {
 
     document.getElementById('enrollForm').addEventListener('submit', submitEnrollment);
     document.getElementById('logoutBtn').addEventListener('click', logoutStudent);
+    initStudentChartDialog();
 
     renderEnrolledTemplates();
     renderGradesTable();
@@ -127,17 +151,175 @@ function initStudentDashboard(data) {
         tabHint = 'grades';
     }
 
-    if (['#templates', '#grades', '#dashboard'].includes(window.location.hash)) {
-        switchTab(window.location.hash.slice(1));
-    } else if (tabHint) {
-        switchTab(tabHint);
-    }
-
     if (tabHint) {
-        window.history.replaceState({}, document.title, window.location.pathname + '#' + tabHint);
+        const hashTab = window.location.hash.slice(1);
+        const tab = studentTabs.includes(hashTab) ? hashTab : tabHint;
+        switchTab(tab, false);
+        window.history.replaceState({}, document.title, window.location.pathname + '#' + tab);
     }
 
     emitRbaContext();
+    initializeScholarshipRiskAlert(data.user.userId);
+}
+
+function initializeScholarshipRiskAlert(userId) {
+    const dialog = document.getElementById('scholarshipRiskDialog');
+    const openButton = document.getElementById('scholarshipRiskButton');
+    const dontShowCheckbox = document.getElementById('scholarshipRiskDontShow');
+    const storageStatus = document.getElementById('scholarshipRiskStorageStatus');
+    const preferenceKey = `scholarshipRiskAlert:noAutoShow:${userId}`;
+    scholarshipRiskSessionKey = `scholarshipRiskAlert:shown:${userId}`;
+
+    if (!dialog || !openButton || !dontShowCheckbox) return;
+
+    const openDialog = () => {
+        updateScholarshipRiskAlert();
+        if (!dialog.open) dialog.showModal();
+    };
+
+    openButton.addEventListener('click', openDialog);
+    document.getElementById('scholarshipRiskClose').addEventListener('click', () => dialog.close());
+    document.getElementById('scholarshipRiskDismiss').addEventListener('click', () => dialog.close());
+    document.getElementById('scholarshipRiskReview').addEventListener('click', () => {
+        dialog.close();
+        if (scholarshipRiskReviewEnrollmentId !== null) {
+            window.location.href = `course_scores.html?enrollment_id=${encodeURIComponent(scholarshipRiskReviewEnrollmentId)}`;
+            return;
+        }
+        switchTab('grades');
+    });
+    dialog.addEventListener('click', event => {
+        if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener('close', () => openButton.focus());
+
+    let dontShowAgain = false;
+    try {
+        dontShowAgain = localStorage.getItem(preferenceKey) === 'true';
+    } catch (error) {
+        console.warn('Could not read the scholarship alert preference.', error);
+    }
+    dontShowCheckbox.checked = dontShowAgain;
+    dontShowCheckbox.addEventListener('change', () => {
+        try {
+            if (dontShowCheckbox.checked) localStorage.setItem(preferenceKey, 'true');
+            else localStorage.removeItem(preferenceKey);
+            storageStatus.hidden = true;
+        } catch (error) {
+            console.error('Could not save the scholarship alert preference.', error);
+            dontShowCheckbox.checked = !dontShowCheckbox.checked;
+            storageStatus.textContent = 'This browser could not save your preference. The alert may appear again after login.';
+            storageStatus.hidden = false;
+        }
+    });
+
+    updateScholarshipRiskAlert();
+
+    let alreadyShownThisSession = false;
+    try {
+        alreadyShownThisSession = sessionStorage.getItem(scholarshipRiskSessionKey) === 'true';
+    } catch (error) {
+        console.warn('Could not read the scholarship alert session state.', error);
+    }
+
+    if (!dontShowAgain && !alreadyShownThisSession) {
+        try {
+            sessionStorage.setItem(scholarshipRiskSessionKey, 'true');
+        } catch (error) {
+            console.warn('Could not save the scholarship alert session state.', error);
+        }
+        window.setTimeout(openDialog, 250);
+    }
+}
+
+function updateScholarshipRiskAlert() {
+    if (!dashboardData) return;
+
+    const dialog = document.getElementById('scholarshipRiskDialog');
+    if (!dialog) return;
+
+    const cutoff = targetGwaGoal ?? SCHOLARSHIP_DEFAULT_CUTOFF;
+    const gradedCourses = dashboardData.courses.filter(course => Number.isFinite(course.grade));
+    const currentGwa = dashboardData.analytics.currentGwa;
+    const isAtRisk = currentGwa !== null && currentGwa > cutoff;
+    const badge = document.getElementById('scholarshipRiskBadge');
+
+    dialog.dataset.risk = currentGwa === null ? 'unknown' : isAtRisk ? 'risk' : 'safe';
+    badge.dataset.status = currentGwa === null ? 'neutral' : isAtRisk ? 'risk' : 'safe';
+    badge.textContent = currentGwa === null ? 'NEED SCORES' : isAtRisk ? 'AT RISK' : 'ON TRACK';
+    document.getElementById('scholarshipRiskGwa').textContent = currentGwa === null ? '--' : currentGwa.toFixed(2);
+    document.getElementById('scholarshipRiskCutoff').textContent = `≤ ${cutoff.toFixed(2)}`;
+    document.getElementById('scholarshipRiskCutoffNote').textContent = targetGwaGoal === null
+        ? 'Default cutoff; update your GWA target if needed.'
+        : 'Based on your saved GWA target.';
+    document.getElementById('scholarshipRiskGap').textContent = currentGwa === null
+        ? '--'
+        : `${currentGwa > cutoff ? '+' : ''}${(currentGwa - cutoff).toFixed(2)}`;
+    document.getElementById('scholarshipRiskGapNote').textContent = currentGwa === null
+        ? 'Add course grades to compare'
+        : currentGwa > cutoff ? 'Above cutoff' : currentGwa < cutoff ? 'Below cutoff' : 'At the cutoff';
+    document.getElementById('scholarshipRiskLevel').textContent = currentGwa === null
+        ? 'Need scores'
+        : isAtRisk ? 'High' : 'On track';
+    document.getElementById('scholarshipRiskSubjects').textContent = dashboardData.analytics.finalizedSubjects
+        ? `Based on ${dashboardData.analytics.finalizedSubjects} finalized ${dashboardData.analytics.finalizedSubjects === 1 ? 'subject' : 'subjects'}`
+        : 'No graded courses yet';
+
+    renderScholarshipRiskCourses(gradedCourses, cutoff);
+}
+
+function renderScholarshipRiskCourses(gradedCourses, cutoff) {
+    const list = document.getElementById('scholarshipRiskCourseList');
+    const empty = document.getElementById('scholarshipRiskEmpty');
+    const reviewButton = document.getElementById('scholarshipRiskReview');
+    const rankedCourses = [...gradedCourses]
+        .sort((a, b) => b.grade - a.grade)
+        .slice(0, 3);
+
+    scholarshipRiskReviewEnrollmentId = rankedCourses.find(course =>
+        course.grade > cutoff && Number.isInteger(course.enrollmentId) && course.enrollmentId > 0
+    )?.enrollmentId ?? rankedCourses.find(course =>
+        Number.isInteger(course.enrollmentId) && course.enrollmentId > 0
+    )?.enrollmentId ?? null;
+
+    reviewButton.textContent = scholarshipRiskReviewEnrollmentId === null
+        ? 'Review Scores'
+        : `Review ${rankedCourses.find(course => course.enrollmentId === scholarshipRiskReviewEnrollmentId)?.code ?? 'Course'} Scores`;
+    list.replaceChildren();
+    empty.hidden = rankedCourses.length > 0;
+
+    for (const course of rankedCourses) {
+        const row = document.createElement('article');
+        row.className = 'scholarship-risk-course';
+
+        const details = document.createElement('div');
+        details.className = 'scholarship-risk-course-details';
+        const title = document.createElement('strong');
+        title.textContent = `${course.code || 'Course'}${course.title ? ` · ${course.title}` : ''}`;
+        const component = course.componentResults
+            ?.filter(item => Number.isFinite(Number(item.percentage)))
+            .sort((a, b) => Number(a.percentage) - Number(b.percentage))[0];
+        const gradeDetails = document.createElement('span');
+        gradeDetails.textContent = `${Number.isFinite(course.percentage) ? `${course.percentage.toFixed(1)}% · ` : ''}GWA ${course.grade.toFixed(2)}${component?.name ? ` · Weakest: ${component.name}` : ''}`;
+        details.append(title, gradeDetails);
+        row.append(details);
+
+        const impact = document.createElement('span');
+        impact.className = 'scholarship-risk-course-impact';
+        impact.dataset.status = course.grade > cutoff ? 'risk' : 'watch';
+        impact.textContent = course.grade > cutoff ? 'High Impact' : 'Watch';
+        row.append(impact);
+
+        if (Number.isInteger(course.enrollmentId) && course.enrollmentId > 0) {
+            const link = document.createElement('a');
+            link.href = `course_scores.html?enrollment_id=${encodeURIComponent(course.enrollmentId)}`;
+            link.textContent = 'Open';
+            link.setAttribute('aria-label', `Open scores for ${course.code || 'course'}`);
+            row.append(link);
+        }
+
+        list.append(row);
+    }
 }
 
 function emitRbaContext() {
@@ -183,12 +365,19 @@ function renderEnrolledTemplates() {
         card.className = 'bg-white p-5 rounded-3xl border border-stone-200 shadow-sm space-y-3';
 
         const componentsHtml = Object.entries(periodLabels).map(([period, label]) => `
-            <p class="font-bold text-maroon-900 pt-2">${label} · 100%</p>
-            ${course.components.filter(component => component.period === period).map(component => `
-                <div class="flex justify-between text-stone-600">
-                    <span>${escapeGradeText(component.name)}:</span>
-                    <span class="font-bold text-slate-800">${Number(component.weight)}%</span>
-                </div>`).join('')}
+            <section class="min-w-0 rounded-xl border border-stone-200 bg-white/70 p-3">
+                <div class="flex items-center justify-between gap-3">
+                    <p class="font-bold text-maroon-900">${label}</p>
+                    <span class="shrink-0 font-bold text-maroon-900">100%</span>
+                </div>
+                <div class="mt-2 space-y-1.5">
+                    ${course.components.filter(component => component.period === period).map(component => `
+                        <div class="flex items-center justify-between gap-4 text-stone-600">
+                            <span class="min-w-0 break-words">${escapeGradeText(component.name)}:</span>
+                            <span class="shrink-0 font-bold text-slate-800">${Number(component.weight)}%</span>
+                        </div>`).join('')}
+                </div>
+            </section>
         `).join('');
 
         card.innerHTML = `
@@ -204,7 +393,7 @@ function renderEnrolledTemplates() {
                     <span class="font-mono font-black text-maroon-900 text-sm bg-stone-100 px-2.5 py-1 rounded-lg border border-stone-200 inline-block mt-0.5">${escapeGradeText(course.classCode)}</span>
                 </div>
             </div>
-            <div class="bg-stone-50 p-3 rounded-2xl border border-stone-200 text-xs space-y-1.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 ${componentsHtml}
             </div>
         `;
@@ -212,25 +401,29 @@ function renderEnrolledTemplates() {
     });
 }
 
-function switchTab(tabId) {
-    ['dashboard', 'grades', 'templates'].forEach(id => {
-        const el = document.getElementById(`tab-content-${id}`);
-        if (el) el.classList.add('hidden');
+function switchTab(tabId, updateHistory = true) {
+    if (!studentTabs.includes(tabId)) return;
 
-        const btn = document.getElementById(`nav-${id}`);
-        if (btn) {
-            btn.className = "w-full text-left px-4 py-3 rounded-xl font-medium text-xs text-stone-700 hover:bg-stone-200/60 transition flex items-center space-x-3 cursor-pointer";
-        }
+    studentTabs.forEach(id => {
+        const active = id === tabId;
+        document.getElementById(`tab-content-${id}`).classList.toggle('hidden', !active);
+        const desktopButton = document.getElementById(`nav-${id}`);
+        const mobileButton = document.getElementById(`mobile-${id}`);
+        desktopButton.className = active
+            ? 'w-full text-left px-4 py-3 rounded-xl font-bold text-xs flex items-center space-x-3 bg-maroon-100 text-maroon-900 border border-maroon-200 cursor-pointer'
+            : 'w-full text-left px-4 py-3 rounded-xl font-medium text-xs text-stone-700 hover:bg-stone-200/60 transition flex items-center space-x-3 cursor-pointer';
+        mobileButton.className =
+            `flex-1 rounded-xl px-3 py-2 text-xs font-bold ${active ? 'bg-maroon-900 text-white' : 'bg-stone-200 text-stone-700'}`;
+        desktopButton.setAttribute('aria-current', active ? 'location' : 'false');
+        mobileButton.setAttribute('aria-current', active ? 'location' : 'false');
     });
 
-    const tab = document.getElementById(`tab-content-${tabId}`);
-    if (!tab) return;
-    tab.classList.remove('hidden');
-
-    const activeBtn = document.getElementById(`nav-${tabId}`);
-    if (activeBtn) {
-        activeBtn.className = "w-full text-left px-4 py-3 rounded-xl font-bold text-xs flex items-center space-x-3 bg-maroon-100 text-maroon-900 border border-maroon-200 cursor-pointer";
+    if (updateHistory && window.location.hash !== `#${tabId}`) {
+        window.history.pushState({}, document.title, `#${tabId}`);
     }
+
+    if (tabId === 'archive') semesterArchive?.show();
+    else semesterArchive?.hide();
 
     if (tabId === 'dashboard') {
         renderStudentTrendChart();
@@ -249,10 +442,16 @@ function scheduleTrendChart() {
         google.charts.load('current', { 'packages': ['corechart'] });
         google.charts.setOnLoadCallback(() => {
             if (!trendChartResizeListenerAttached) {
-                window.addEventListener('resize', () => {
+                const redrawTrendChart = () => {
                     window.clearTimeout(trendChartResizeTimer);
                     trendChartResizeTimer = window.setTimeout(renderStudentTrendChart, 150);
-                }, { passive: true });
+                };
+                const redrawAfterSidebarTransition = () => {
+                    window.clearTimeout(trendChartResizeTimer);
+                    window.requestAnimationFrame(renderStudentTrendChart);
+                };
+                window.addEventListener('resize', redrawTrendChart, { passive: true });
+                document.addEventListener('sidebar:toggle', redrawAfterSidebarTransition);
                 trendChartResizeListenerAttached = true;
             }
             renderStudentTrendChart();
@@ -264,6 +463,22 @@ function scheduleTrendChart() {
     } else {
         window.addEventListener('load', load, { once: true });
     }
+}
+
+function initStudentChartDialog() {
+    const dialog = document.getElementById('studentChartDialog');
+    const openButton = document.getElementById('expandStudentChartButton');
+    const closeButton = document.getElementById('closeStudentChartDialog');
+
+    openButton.addEventListener('click', () => {
+        if (dialog.open) return;
+        dialog.showModal();
+        renderStudentTrendChart();
+    });
+    closeButton.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', event => {
+        if (event.target === dialog) dialog.close();
+    });
 }
 
 function recalculateGradesAndStats(showAlert = true) {
@@ -310,21 +525,21 @@ function recalculateGradesAndStats(showAlert = true) {
     badge.innerText = targetGwaGoal === null ? 'No GWA target set' : `Target Goal: GWA ≤ ${targetGwaGoal.toFixed(2)}`;
 
     if (gradedUnits === 0 || gradedUnits < totalUnits) {
-        diagBox.className = "bg-stone-50 border-l-4 border-stone-400 p-4 rounded-2xl flex items-start space-x-3 shadow-sm";
+        diagBox.className = "bg-white border border-stone-200 p-4 rounded-2xl flex items-start space-x-3 transition-all duration-300";
         diagText.textContent = gradedUnits === 0
             ? 'Open an enrolled course and save its component scores to calculate your GWA.'
             : `Current Estimated GWA: ${calculatedGWA}. Complete the remaining courses to check your target qualification.`;
     } else if (targetGwaGoal === null) {
-        diagBox.className = "bg-stone-50 border-l-4 border-stone-400 p-4 rounded-2xl flex items-start space-x-3 shadow-sm";
+        diagBox.className = "bg-white border border-stone-200 p-4 rounded-2xl flex items-start space-x-3 transition-all duration-300";
         diagText.textContent = `Current Estimated GWA: ${calculatedGWA}. Set your GWA target to check your qualification.`;
     } else if (parseFloat(calculatedGWA) <= targetGwaGoal && !hasGradeBelow250) {
-        diagBox.className = "bg-amber-50 border-l-4 border-amber-500 p-4 rounded-2xl flex items-start space-x-3 shadow-sm transition-all duration-300";
+        diagBox.className = "bg-amber-50 border-l-4 border-amber-500 p-4 rounded-2xl flex items-start space-x-3 transition-all duration-300";
         diagText.innerHTML = `Current Estimated GWA: <strong class="text-maroon-900">${calculatedGWA}</strong> (Qualifies for Target Goal GWA ≤ <strong>${targetGwaGoal.toFixed(2)}</strong>). All grades are 2.50 or better.`;
     } else if (parseFloat(calculatedGWA) <= targetGwaGoal && hasGradeBelow250) {
-        diagBox.className = "bg-orange-50 border-l-4 border-orange-500 p-4 rounded-2xl flex items-start space-x-3 shadow-sm transition-all duration-300";
+        diagBox.className = "bg-orange-50 border-l-4 border-orange-500 p-4 rounded-2xl flex items-start space-x-3 transition-all duration-300";
         diagText.innerHTML = `Current Estimated GWA: <strong class="text-orange-900">${calculatedGWA}</strong> (Meets target GWA but has grades worse than 2.50).`;
     } else {
-        diagBox.className = "bg-rose-50 border-l-4 border-rose-500 p-4 rounded-2xl flex items-start space-x-3 shadow-sm transition-all duration-300";
+        diagBox.className = "bg-rose-50 border-l-4 border-rose-500 p-4 rounded-2xl flex items-start space-x-3 transition-all duration-300";
         diagText.innerHTML = `Current Estimated GWA: <strong class="text-rose-900">${calculatedGWA}</strong> (Needs improvement to achieve Target Goal GWA ≤ <strong>${targetGwaGoal.toFixed(2)}</strong>).`;
     }
 
@@ -355,6 +570,7 @@ function saveSettings() {
     }
 
     recalculateGradesAndStats(false);
+    updateScholarshipRiskAlert();
 
     const statusMsg = document.getElementById('saveStatusMsg');
     if (statusMsg) {
@@ -383,9 +599,21 @@ function renderGradesTable() {
 
     studentGradesData.forEach(item => {
         const tr = document.createElement('tr');
+        tr.className = 'transition-colors hover:bg-stone-50/80';
         const courseUrl = `course_scores.html?enrollment_id=${item.enrollmentId}`;
+        let percentageText = '';
+        if (Number.isFinite(item.percentage)) {
+            percentageText = `${item.percentage.toFixed(2)}%`;
+            if (item.gradeStatus === 'In Progress') {
+                percentageText += ' earned so far';
+                if (item.gradedWeight > 0) {
+                    const enteredWorkPercentage = item.percentage / item.gradedWeight * 100;
+                    percentageText = `${enteredWorkPercentage.toFixed(2)}% on entered work · ${item.gradedWeight}% of course weight covered`;
+                }
+            }
+        }
         if (item.enrollmentId > 0) {
-            tr.className = 'hover:bg-maroon-50/50 cursor-pointer transition';
+            tr.classList.add('cursor-pointer');
             tr.addEventListener('click', event => {
                 if (!event.target.closest('a, button, input, select')) window.location.href = courseUrl;
             });
@@ -399,7 +627,7 @@ function renderGradesTable() {
             <td class="p-3">
                 ${item.enrollmentId > 0 ? `
                 <span class="font-bold text-maroon-900">${item.grade === null ? escapeGradeText(item.gradeStatus) : item.grade.toFixed(2)}</span>
-                ${item.percentage === null ? '' : `<span class="block text-[10px] text-stone-500 mt-1">${item.percentage.toFixed(2)}%</span>`}
+                ${percentageText ? `<span class="block text-[10px] text-stone-500 mt-1">${percentageText}</span>` : ''}
                 ` : `<input type="number" step="0.25" min="1.00" max="5.00" value="${item.grade === null ? '' : item.grade.toFixed(2)}" placeholder="Enter grade"
                        class="grade-input w-28 px-3 py-1.5 rounded-lg border border-stone-300 font-bold text-xs focus:border-maroon-800 outline-none"
                        data-id="${item.id}" data-units="${item.units}">`}
@@ -407,7 +635,7 @@ function renderGradesTable() {
             <td class="p-3">
                 <select name="target_grade" required aria-label="Target grade for ${escapeGradeText(item.subject)}"
                     class="target-grade-input w-28 px-3 py-1.5 rounded-lg border border-stone-300 font-bold text-xs focus:border-maroon-800 outline-none"
-                    data-id="${item.id}" ${item.enrollmentId > 0 ? `data-enrollment-id="${item.enrollmentId}"` : ''}>
+                    data-id="${item.id}" ${item.enrollmentId > 0 ? `data-enrollment-id="${item.enrollmentId}"` : ''} ${item.isTermArchived ? 'disabled title="This term was archived by your professor."' : ''}>
                     ${window.studentDashboardData.targetGrades.map(grade =>
                         `<option value="${grade.toFixed(2)}" ${grade === item.target ? 'selected' : ''}>${grade.toFixed(2)}</option>`).join('')}
                 </select>
@@ -419,8 +647,8 @@ function renderGradesTable() {
                 </span>
             </td>
             <td class="p-3 text-center">
-                <button type="button" aria-label="Remove ${escapeGradeText(item.subject)}" onclick="removeSubjectRow(${item.id})" class="text-rose-500 hover:text-rose-700 transition cursor-pointer">
-                    <i class="fa-solid fa-trash-can"></i>
+                <button type="button" aria-label="Remove ${escapeGradeText(item.subject)}" onclick="removeSubjectRow(${item.id})" ${item.isTermArchived ? 'disabled title="This term was archived by your professor."' : ''} class="text-rose-500 hover:text-rose-700 transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40">
+                    ${item.isTermArchived ? '<i class="fa-solid fa-box-archive"></i>' : '<i class="fa-solid fa-trash-can"></i>'}
                 </button>
             </td>
         `;
@@ -492,6 +720,14 @@ async function submitEnrollment(event) {
 }
 
 async function logoutStudent() {
+    if (scholarshipRiskSessionKey) {
+        try {
+            sessionStorage.removeItem(scholarshipRiskSessionKey);
+        } catch (error) {
+            console.warn('Could not clear the scholarship alert session state.', error);
+        }
+    }
+
     try {
         await API.post('/auth/logout', {});
     } catch {
@@ -502,17 +738,23 @@ async function logoutStudent() {
 
 function renderStudentTrendChart() {
     const chartElement = document.getElementById('student_trend_chart');
-    if (!chartElement) return;
+    if (!chartElement || !dashboardData) return;
 
     renderStudentAnalyticsSummary();
 
     if (studentGradesData.length === 0) {
-        chartElement.innerHTML = '<p class="flex min-h-[18rem] items-center justify-center rounded-2xl border border-dashed border-stone-300 bg-stone-50 px-4 text-center text-sm text-stone-500">Enroll in a course to see your subject analytics.</p>';
+        const message = '<p class="flex min-h-[18rem] items-center justify-center rounded-2xl border border-dashed border-stone-300 bg-stone-50 px-4 text-center text-sm text-stone-500">Enroll in a course to see your subject analytics.</p>';
+        chartElement.innerHTML = message;
+        document.getElementById('student_trend_chart_expanded').innerHTML = message;
+        document.getElementById('expandStudentChartButton').disabled = true;
         return;
     }
 
     if (!window.google?.visualization) {
-        chartElement.innerHTML = '<p class="flex min-h-[18rem] items-center justify-center rounded-2xl border border-dashed border-stone-300 bg-stone-50 px-4 text-center text-sm text-stone-500">Loading subject analytics…</p>';
+        const message = '<p class="flex min-h-[18rem] items-center justify-center rounded-2xl border border-dashed border-stone-300 bg-stone-50 px-4 text-center text-sm text-stone-500">Loading subject analytics…</p>';
+        chartElement.innerHTML = message;
+        document.getElementById('student_trend_chart_expanded').innerHTML = message;
+        document.getElementById('expandStudentChartButton').disabled = true;
         return;
     }
 
@@ -558,8 +800,13 @@ function renderStudentTrendChart() {
         tooltip: { trigger: 'focus' }
     };
 
-    const chart = new google.visualization.ColumnChart(chartElement);
-    chart.draw(data, options);
+    document.getElementById('expandStudentChartButton').disabled = false;
+    new google.visualization.ColumnChart(chartElement).draw(data, options);
+
+    if (document.getElementById('studentChartDialog').open) {
+        const expandedChart = document.getElementById('student_trend_chart_expanded');
+        new google.visualization.ColumnChart(expandedChart).draw(data, options);
+    }
 }
 
 function renderStudentAnalyticsSummary() {
@@ -600,6 +847,10 @@ window.addSubjectRow = function () {
 window.removeSubjectRow = async function (id) {
     const course = studentGradesData.find(item => item.id === id);
     if (!course) return;
+    if (course.isTermArchived) {
+        showStudentAlert('This course term was archived by your professor and cannot be removed.', 'error');
+        return;
+    }
 
     if (course.enrollmentId > 0) {
         if (!confirm("Unenroll from this course? It will also be removed from your enrolled professor templates.")) return;
