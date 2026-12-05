@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="css/tailwind-app.css?v=20261205-1">
     <link rel="stylesheet" href="css/diagnostics.css?v=20261204-3">
     <link rel="stylesheet" href="css/semester-archive.css">
-    <link rel="stylesheet" href="css/sidebar.css?v=20261204-7">
+    <link rel="stylesheet" href="css/sidebar.css?v=20261205-1">
     <link rel="stylesheet" href="css/dashboard-typography.css?v=20261204-1">
     <script defer src="js/sidebar.js?v=20261204-5"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -44,19 +44,19 @@
 
     <div class="flex flex-1 w-full">
         <!-- Sidebar Navigation -->
-        <aside id="app-sidebar" class="app-sidebar bg-[#f4f1eb] border-r border-stone-200 px-3 py-5 shrink-0 hidden md:flex flex-col justify-between">
+        <aside id="app-sidebar" class="app-sidebar border-r px-3 py-5 shrink-0 hidden md:flex flex-col justify-between">
             <div>
                 <p class="sidebar-expanded-only px-3 pb-2 text-[9px] uppercase tracking-wider font-extrabold text-stone-400">Main Menu</p>
                 <div class="space-y-1">
-                    <button type="button" onclick="switchProfessorTab('standing')" id="nav-standing" class="w-full text-left px-3 py-2.5 rounded-lg font-bold text-[11px] flex items-center space-x-3 bg-[#eee8dc] text-maroon-900 border border-[#e5ddcf]">
+                    <button type="button" onclick="switchProfessorTab('standing')" id="nav-standing" aria-current="location" class="w-full text-left px-3 py-2.5 rounded-lg font-medium text-[11px] flex items-center space-x-3 transition">
                         <i class="fa-solid fa-chart-column w-4 text-center" aria-hidden="true"></i>
                         <span>Class Standing</span>
                     </button>
-                    <button type="button" onclick="switchProfessorTab('templates')" id="nav-templates" class="w-full text-left px-3 py-2.5 rounded-lg font-medium text-[11px] text-stone-600 hover:bg-stone-200/60 transition flex items-center space-x-3">
+                    <button type="button" onclick="switchProfessorTab('templates')" id="nav-templates" aria-current="false" class="w-full text-left px-3 py-2.5 rounded-lg font-medium text-[11px] flex items-center space-x-3 transition">
                         <i class="fa-solid fa-book-open w-4 text-center" aria-hidden="true"></i>
                         <span>Course Templates</span>
                     </button>
-                    <button type="button" id="nav-archive" onclick="switchProfessorTab('archive')" class="w-full text-left px-3 py-2.5 rounded-lg font-medium text-[11px] text-stone-600 hover:bg-stone-200/60 transition flex items-center space-x-3">
+                    <button type="button" id="nav-archive" onclick="switchProfessorTab('archive')" aria-current="false" class="w-full text-left px-3 py-2.5 rounded-lg font-medium text-[11px] flex items-center space-x-3 transition">
                         <i class="fa-solid fa-box-archive w-4 text-center" aria-hidden="true"></i>
                         <span>Semester Archive</span>
                     </button>
@@ -506,7 +506,7 @@
     <script src="js/api.js"></script>
     <script src="js/archive/semester-archive.js?v=20261204-11"></script>
     <script src="js/professor-attendance.js?v=20261205-2"></script>
-    <script src="js/professor-dashboard.js?v=20261205-4"></script>
+    <script src="js/professor-dashboard.js?v=20261205-5"></script>
     <script type="module" src="js/rba/professor-dashboard.js?v=20261205-1"></script>
 </body>
 </html>

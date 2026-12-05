@@ -189,9 +189,6 @@ function switchProfessorTab(tab, updateHistory = true) {
         const mobileButton = document.getElementById(`mobile-${name}`);
         mobileButton.className =
             `flex-1 rounded-xl px-3 py-2 text-xs font-bold ${active ? 'bg-maroon-900 text-white' : 'bg-stone-200 text-stone-700'}`;
-        desktopButton.className = active
-            ? 'w-full text-left px-3 py-2.5 rounded-lg font-bold text-[11px] flex items-center space-x-3 bg-[#eee8dc] text-maroon-900 border border-[#e5ddcf]'
-            : 'w-full text-left px-3 py-2.5 rounded-lg font-medium text-[11px] text-stone-600 hover:bg-stone-200/60 transition flex items-center space-x-3';
         desktopButton.setAttribute('aria-current', active ? 'location' : 'false');
         mobileButton.setAttribute('aria-current', active ? 'location' : 'false');
     });
