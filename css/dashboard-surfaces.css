@@ -1,0 +1,117 @@
+html[data-required-role="student"] body,
+html[data-required-role="professor"] body {
+  background-color: #f1eee8;
+}
+
+html[data-required-role="student"] main .bg-white,
+html[data-required-role="professor"] main .bg-white,
+html[data-required-role="student"] main .rba-panel,
+html[data-required-role="professor"] main .rba-panel {
+  background-color: #fbf9f5;
+}
+
+html[data-required-role="student"] main .bg-white,
+html[data-required-role="professor"] main .bg-white {
+  border-color: #e2dcd2;
+}
+
+html[data-required-role="student"] main .dashboard-card,
+html[data-required-role="professor"] main .dashboard-card {
+  background-color: #fbf9f5;
+  border-color: #e2dcd2;
+  border-radius: 1rem;
+  box-shadow: 0 1px 3px rgb(41 37 36 / 7%);
+}
+
+html[data-required-role="student"] main .text-stone-400,
+html[data-required-role="professor"] main .text-stone-400 {
+  color: #78716c;
+}
+
+html[data-required-role="student"] main :is(a, button, input, select, textarea, [tabindex="0"]):focus-visible,
+html[data-required-role="professor"] main :is(a, button, input, select, textarea, [tabindex="0"]):focus-visible {
+  outline: 2px solid #6b0820;
+  outline-offset: 2px;
+}
+
+.dashboard-mobile-nav > * {
+  min-width: 7rem;
+  min-height: 2.75rem;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.25;
+}
+
+html[data-required-role="professor"] .professor-template-list {
+  max-height: min(50vh, 26rem);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding-right: .25rem;
+}
+
+html[data-required-role="professor"] #standingTableBody > tr {
+  transition: background-color .15s ease, box-shadow .15s ease;
+}
+
+html[data-required-role="professor"] #standingTableBody > tr:hover,
+html[data-required-role="professor"] #standingTableBody > tr:focus-within {
+  background-color: #f8e7eb;
+  box-shadow: inset 4px 0 #6b0820;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-required-role="professor"] #standingTableBody > tr {
+    transition: none;
+  }
+}
+
+html[data-required-role="student"] main .student-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: .2rem .55rem;
+  font-size: .6875rem;
+  font-weight: 750;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+html[data-required-role="student"] main .student-status-badge[data-status="safe"] {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+html[data-required-role="student"] main .student-status-badge[data-status="risk"] {
+  border-color: #fecdd3;
+  background: #fff1f2;
+  color: #9f1239;
+}
+
+html[data-required-role="student"] main .student-status-badge[data-status="warning"] {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+html[data-required-role="student"] main .student-status-badge[data-status="info"] {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+#student_trend_chart,
+#student_trend_chart_expanded {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+#student_trend_chart svg rect,
+#student_trend_chart_expanded svg rect {
+  rx: 5px !important;
+  ry: 5px !important;
+}
+
