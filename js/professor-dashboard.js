@@ -99,6 +99,7 @@ function initProfessorDashboard(editData) {
     renderTemplateForm(editData?.template ?? null, editData?.lockedComponents ?? {});
     renderTemplatesList();
     initializeClassStanding();
+    window.initializeAttendanceImport();
     initializeStandingDialogScrollLock();
     showProfessorFlash();
 
@@ -272,6 +273,19 @@ function appendComponentRow(period, component = null, locked = false) {
     const examInput = row.querySelector('.comp-exam');
     examInput.name = `components[${period}][${index}][is_exam]`;
     examInput.checked = Boolean(component?.is_exam);
+    const attendanceInput = row.querySelector('.comp-attendance');
+    attendanceInput.checked = Boolean(component?.is_attendance);
+    const managedInput = row.querySelector('.comp-prof-managed');
+    managedInput.defaultChecked = Boolean(component?.is_professor_managed);
+    managedInput.checked = managedInput.defaultChecked;
+
+    examInput.addEventListener('change', () => {
+        if (examInput.checked) attendanceInput.checked = false;
+        limitExam(examInput);
+    });
+    attendanceInput.addEventListener('change', () => {
+        if (attendanceInput.checked) examInput.checked = false;
+    });
 
     const weightInput = row.querySelector('.comp-weight');
     weightInput.name = `components[${period}][${index}][weight]`;
@@ -336,12 +350,18 @@ function collectDraftComponents() {
     document.querySelectorAll('.period-components').forEach(section => {
         const period = section.dataset.period;
         section.querySelectorAll('.component-row').forEach(row => {
-            components[period].push({
+            const component = {
                 id: row.querySelector('.comp-id').value,
                 name: row.querySelector('.comp-name').value,
                 weight: row.querySelector('.comp-weight').value,
-                is_exam: row.querySelector('.comp-exam').checked ? '1' : '0'
-            });
+                is_exam: row.querySelector('.comp-exam').checked ? '1' : '0',
+                is_attendance: row.querySelector('.comp-attendance').checked
+            };
+            const managed = row.querySelector('.comp-prof-managed');
+            if (!component.id || managed.checked !== managed.defaultChecked) {
+                component.is_professor_managed = managed.checked;
+            }
+            components[period].push(component);
         });
     });
     return components;
@@ -627,6 +647,43 @@ async function refreshStandings() {
         refreshingStandings = false;
     }
 }
+
+window.getStandingCourses = () => standingCourses;
+
+window.refreshProfessorDataAfterImport = async () => {
+    await loadProfessorCourses();
+    updateCourseOptions();
+    renderClassStanding();
+    renderTemplatesList();
+    emitCohortContext();
+
+    if (!editingTemplateId || !initialTemplate) return;
+    const editingId = editingTemplateId;
+    const detail = await API.get('/templates/' + editingId);
+    if (editingId !== editingTemplateId) return;
+    const merged = new Map(detail.template.components.map(component => [component.id, component]));
+    for (const section of document.querySelectorAll('.period-components')) {
+        const period = section.dataset.period;
+        for (const row of section.querySelectorAll('.component-row')) {
+            const id = row.querySelector('.comp-id').value;
+            const key = period + '_' + id;
+            const current = merged.get(key);
+            if (!current) continue;
+            const checkbox = row.querySelector('.comp-prof-managed');
+            const checked = checkbox.checked;
+            const changed = checked !== checkbox.defaultChecked;
+            checkbox.defaultChecked = Boolean(current.is_professor_managed);
+            checkbox.checked = changed ? checked : checkbox.defaultChecked;
+            if (detail.lockedComponents?.[period]?.includes(Number(id))) {
+                const remove = row.querySelector('.remove-component');
+                remove.disabled = true;
+                remove.title = 'This component has saved scores.';
+            }
+        }
+    }
+    initialTemplate = detail.template;
+    initialLockedComponents = detail.lockedComponents || {};
+};
 
 function selectedCourses() {
     const selectedId = document.getElementById('courseFilter').value;

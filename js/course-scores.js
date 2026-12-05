@@ -101,6 +101,32 @@ function renderCourse(data) {
             section.dataset.nextIndex = String(rows.length);
             section.className = 'score-component bg-white p-5 sm:p-6 rounded-3xl border border-stone-200 shadow-sm space-y-4';
 
+            if (component.is_professor_managed === true) {
+                section.dataset.professorManaged = '1';
+                section.dataset.lockedEntries = JSON.stringify(entries);
+                section.dataset.lockedEarned = String(entries.reduce((total, entry) => total + Number(entry.raw_score), 0));
+                section.dataset.lockedMax = String(entries.reduce((total, entry) => total + Number(entry.total_items), 0));
+                section.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <h2 class="font-bold text-slate-900">${escapeScoreText(component.name)}</h2>
+                        <span class="rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-700">Prof-Managed · ${Number(component.weight)}%</span>
+                    </div>
+                    <p class="component-summary text-xs text-stone-500"></p>
+                `;
+                if (entries.length) {
+                    const list = document.createElement('ul');
+                    list.className = 'space-y-2 text-xs text-stone-700';
+                    for (const entry of entries) {
+                        const item = document.createElement('li');
+                        item.textContent = entry.assessment_title + ' · ' + entry.raw_score + ' / ' + entry.total_items;
+                        list.appendChild(item);
+                    }
+                    section.insertBefore(list, section.querySelector('.component-summary'));
+                }
+                container.appendChild(section);
+                return;
+            }
+
             const entriesHtml = rows.map((entry, index) => `
                 <div class="score-entry grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_7rem_7rem_4rem] gap-3 items-end">
                     <label class="col-span-2 sm:col-span-1 text-xs font-semibold text-stone-600">Entry name
@@ -133,6 +159,7 @@ function renderCourse(data) {
         });
     });
 
+    document.getElementById('saveScoresButton').disabled = isTermArchived || !data.components.some(component => !component.is_professor_managed);
     if (isTermArchived) {
         container.querySelectorAll('input, button').forEach(control => {
             control.disabled = true;
@@ -215,10 +242,14 @@ function markScoresChanged() {
     emitRbaContext();
 }
 
-function collectEntries() {
+function collectEntries({ includeLocked = false } = {}) {
     const entries = {};
     document.querySelectorAll('.score-component').forEach(component => {
         const componentId = component.dataset.componentId;
+        if (component.dataset.professorManaged === '1') {
+            if (includeLocked) entries[componentId] = JSON.parse(component.dataset.lockedEntries);
+            return;
+        }
         entries[componentId] = [];
         component.querySelectorAll('.score-entry').forEach(row => {
             entries[componentId].push({
@@ -245,7 +276,7 @@ function getRbaScoreSnapshot() {
             weight: Number(component.dataset.weight),
             is_exam: component.dataset.isExam === '1'
         })),
-        entries: collectEntries()
+        entries: collectEntries({ includeLocked: true })
     };
 }
 
@@ -265,6 +296,7 @@ async function saveScores() {
         showCourseAlert('This term was archived by your professor. Scores are read-only until the term is restored.', 'error');
         return;
     }
+    if (button.disabled) return;
     button.disabled = true;
     status.textContent = 'Saving...';
 
@@ -320,8 +352,9 @@ function updateScorePreview() {
     document.querySelectorAll('.score-component').forEach(component => {
         const weight = Number(component.dataset.weight);
         const isExam = component.dataset.isExam === '1';
-        let earned = 0;
-        let maximum = 0;
+        const managed = component.dataset.professorManaged === '1';
+        let earned = managed ? Number(component.dataset.lockedEarned) : 0;
+        let maximum = managed ? Number(component.dataset.lockedMax) : 0;
         let valid = true;
         const rows = component.querySelectorAll('.score-entry');
         rows.forEach(row => {
@@ -348,7 +381,7 @@ function updateScorePreview() {
             name: component.querySelector('h2').textContent, weight, earned, maximum, isExam, valid });
         component.querySelector('.component-summary').textContent = maximum > 0
             ? `${earned.toFixed(2)} / ${maximum} · ${(earned / maximum * 100).toFixed(2)}% · ${(earned / maximum * weight).toFixed(2)} weighted points`
-            : isExam ? 'Awaiting exam score' : 'No scored entries yet';
+            : managed ? 'Awaiting professor upload' : isExam ? 'Awaiting exam score' : 'No scored entries yet';
     });
 
     const periods = {};
