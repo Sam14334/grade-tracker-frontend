@@ -1,7 +1,6 @@
 const periodLabels = { midterms: 'Midterms', finals: 'Finals' };
 
 let scoreForm = null;
-let scoresChanged = false;
 let enrollmentId = 0;
 let isTermArchived = false;
 
@@ -9,17 +8,7 @@ document.addEventListener('DOMContentLoaded', bootstrapCourseScores);
 
 async function bootstrapCourseScores() {
     try {
-        const session = await API.session();
-        if (!session.authenticated) {
-            window.location.replace('index.html');
-            return;
-        }
-        const professor = session.user.roleId === 2 || session.user.role.toLowerCase() === 'professor';
-        if (professor) {
-            window.location.replace('professor_dashboard.html');
-            return;
-        }
-        API.setCsrfToken(session.csrfToken);
+        if (!await ProtectedPage.requireSession()) return;
 
         enrollmentId = Number(new URLSearchParams(window.location.search).get('enrollment_id'));
         if (!Number.isInteger(enrollmentId) || enrollmentId < 1) {
@@ -194,7 +183,6 @@ function renderCourse(data) {
 
 function initScoreForm() {
     scoreForm = document.getElementById('courseScoresForm');
-    scoresChanged = false;
 
     scoreForm.addEventListener('input', markScoresChanged);
     scoreForm.addEventListener('click', event => {
@@ -231,16 +219,16 @@ function initScoreForm() {
         updateScorePreview();
     });
     document.getElementById('predictorMax').addEventListener('input', updateScorePreview);
+}
 
-    window.addEventListener('beforeunload', event => {
-        if (!scoresChanged) return;
-        event.preventDefault();
-        event.returnValue = '';
-    });
+function warnUnsavedScores(event) {
+    if (document.documentElement.hidden) return;
+    event.preventDefault();
+    event.returnValue = '';
 }
 
 function markScoresChanged() {
-    scoresChanged = true;
+    window.addEventListener('beforeunload', warnUnsavedScores);
     document.getElementById('scoreSaveStatus').textContent = 'Unsaved changes';
     updateScorePreview();
     emitRbaContext();
@@ -306,7 +294,7 @@ async function saveScores() {
 
     try {
         await API.put(`/student/courses/${enrollmentId}/scores`, { entries: collectEntries() });
-        scoresChanged = false;
+        window.removeEventListener('beforeunload', warnUnsavedScores);
         window.location.href = `course_scores.html?enrollment_id=${enrollmentId}&saved=1`;
     } catch (error) {
         const errors = error.data?.errors;
@@ -504,11 +492,4 @@ function updateExamPrediction(components) {
         : `Midterms target: ${window.courseTargetGrade.toFixed(2)} or better (${target[0]}%). Required score: ${required} / ${maximum}, rounded up. Only Midterm coursework is used.`;
 }
 
-document.getElementById('logoutBtn').addEventListener('click', async () => {
-    try {
-        await API.post('/auth/logout', {});
-    } catch {
-        // The session may already be gone.
-    }
-    window.location.href = 'index.html';
-});
+document.getElementById('logoutBtn').addEventListener('click', ProtectedPage.logout);

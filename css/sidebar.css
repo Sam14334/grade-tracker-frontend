@@ -6,6 +6,23 @@
     --sidebar-width: 14rem;
     --sidebar-collapsed-width: 4rem;
     width: var(--sidebar-width);
+    background-color: #f4f1eb;
+    border-color: #e7e5e4;
+}
+
+.app-sidebar [aria-current="false"] {
+    color: #57534e;
+}
+
+.app-sidebar [aria-current="false"]:hover {
+    background-color: rgb(231 229 228 / 60%);
+}
+
+.app-sidebar [aria-current="location"] {
+    border: 1px solid #e5ddcf;
+    background-color: #eee8dc;
+    color: #4a0415;
+    font-weight: 700;
 }
 
 @media (min-width: 64rem) {

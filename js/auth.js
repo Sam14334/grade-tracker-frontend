@@ -28,7 +28,6 @@ function selectRole(role) {
     const emailLabel = document.getElementById('loginEmailLabel');
     const emailIcon = document.getElementById('loginEmailIcon');
     const emailInput = document.getElementById('loginEmail');
-    const signInBtnText = document.getElementById('signInBtnText');
 
     roleInput.value = role;
 
@@ -38,14 +37,15 @@ function selectRole(role) {
         emailLabel.textContent = "Student Email (@iskolarngbayan.pup.edu.ph)";
         emailIcon.className = "fa-solid fa-user-graduate absolute left-4 top-3.5 text-slate-400 text-sm";
         emailInput.placeholder = "e.g. name@iskolarngbayan.pup.edu.ph";
-        signInBtnText.textContent = "Sign In as Student";
     } else {
         professorBtn.className = "flex-1 py-2 text-xs font-bold rounded-lg transition-all text-maroon-900 bg-white shadow-sm flex items-center justify-center gap-1.5 cursor-pointer";
         studentBtn.className = "flex-1 py-2 text-xs font-semibold rounded-lg transition-all text-slate-500 hover:text-slate-800 flex items-center justify-center gap-1.5 cursor-pointer";
         emailLabel.textContent = "Faculty Email (@pup.edu.ph)";
         emailIcon.className = "fa-solid fa-chalkboard-user absolute left-4 top-3.5 text-slate-400 text-sm";
         emailInput.placeholder = "e.g. name@pup.edu.ph";
-        signInBtnText.textContent = "Sign In as Professor";
+    }
+    if (!document.querySelector('#loginForm button[type="submit"]').disabled) {
+        document.getElementById('signInBtnText').textContent = signInLabel();
     }
 }
 
@@ -176,29 +176,40 @@ function getCookie(name) {
     return cookie ? decodeURIComponent(cookie.slice(prefix.length)) : '';
 }
 
+function signInLabel() {
+    const role = document.getElementById('userRoleInput').value;
+    return role === 'professor' ? 'Sign In as Professor' : 'Sign In as Student';
+}
+
+function resetSignInButton() {
+    document.querySelector('#loginForm button[type="submit"]').disabled = false;
+    document.getElementById('signInBtnText').textContent = signInLabel();
+}
+
 async function submitLogin(event) {
     if (event.defaultPrevented) return;
     event.preventDefault();
 
     const button = event.currentTarget.querySelector('button[type="submit"]');
-    const buttonText = document.getElementById('signInBtnText');
-    const originalText = buttonText.textContent;
+    if (button.disabled) return;
     button.disabled = true;
-    buttonText.textContent = 'Signing in...';
+    document.getElementById('signInBtnText').textContent = 'Signing in...';
 
+    let data;
     try {
-        const data = await API.post('/auth/login', {
+        data = await API.post('/auth/login', {
             email: document.getElementById('loginEmail').value,
             password: document.getElementById('loginPassword').value,
             role: document.getElementById('userRoleInput').value,
             rememberMe: document.getElementById('rememberMe').checked
         });
-        window.location.href = data.redirect || 'student_dashboard.html';
     } catch (error) {
         showAlert(error.message, 'error');
-        button.disabled = false;
-        buttonText.textContent = originalText;
+        return;
+    } finally {
+        resetSignInButton();
     }
+    window.location.href = data.redirect || 'student_dashboard.html';
 }
 
 async function submitRegister(event) {
@@ -226,7 +237,19 @@ async function submitRegister(event) {
     }
 }
 
-document.addEventListener("DOMContentLoaded", async () => {
+async function redirectSignedInUser() {
+    try {
+        const session = await API.session();
+        if (session.authenticated) {
+            const professor = session.user.roleId === 2 || session.user.role.toLowerCase() === 'professor';
+            window.location.replace(professor ? 'professor_dashboard.html' : 'student_dashboard.html');
+        }
+    } catch (error) {
+        showAlert(error.message, 'error');
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
     const loginForm = document.getElementById('loginForm');
     const registerForm = document.getElementById('registerForm');
     loginForm.addEventListener('submit', submitLogin);
@@ -250,13 +273,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         window.history.replaceState({}, document.title, window.location.pathname);
     }
 
-    try {
-        const session = await API.session();
-        if (session.authenticated) {
-            const professor = session.user.roleId === 2 || session.user.role.toLowerCase() === 'professor';
-            window.location.replace(professor ? 'professor_dashboard.html' : 'student_dashboard.html');
-        }
-    } catch (error) {
-        showAlert(error.message, 'error');
-    }
+    redirectSignedInUser();
+});
+
+window.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    resetSignInButton();
+    redirectSignedInUser();
 });

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" hidden data-required-role="student">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,7 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
     <link rel="stylesheet" href="css/app.css?v=20261204-4">
-    <link rel="stylesheet" href="css/sidebar.css?v=20261204-7">
+    <link rel="stylesheet" href="css/sidebar.css?v=20261205-1">
     <link rel="stylesheet" href="css/dashboard-typography.css?v=20261204-1">
     <script defer src="js/sidebar.js?v=20261204-5"></script>
 </head>
@@ -45,30 +45,30 @@
     </header>
 
     <div class="flex flex-1 w-full">
-        <aside id="app-sidebar" class="app-sidebar app-sidebar--student bg-[#f1ede6] border-r border-stone-300 p-4 shrink-0 flex flex-col justify-between hidden md:flex no-print">
+        <aside id="app-sidebar" class="app-sidebar app-sidebar--student border-r p-4 shrink-0 flex flex-col justify-between hidden md:flex no-print">
             <div class="space-y-1">
-                <button onclick="switchTab('dashboard')" id="nav-dashboard" class="w-full text-left px-4 py-3 rounded-xl font-bold text-xs flex items-center space-x-3 bg-maroon-100 text-maroon-900 border border-maroon-200">
+                <button onclick="switchTab('dashboard')" id="nav-dashboard" aria-current="location" class="w-full text-left px-4 py-3 rounded-xl font-medium text-xs flex items-center space-x-3 transition cursor-pointer">
                     <i class="fa-solid fa-table-cells-large" aria-hidden="true"></i>
                     <span>Dashboard</span>
                 </button>
 
-                <button onclick="switchTab('grades')" id="nav-grades" class="w-full text-left px-4 py-3 rounded-xl font-medium text-xs text-stone-700 hover:bg-stone-200/60 transition flex items-center space-x-3">
+                <button onclick="switchTab('grades')" id="nav-grades" aria-current="false" class="w-full text-left px-4 py-3 rounded-xl font-medium text-xs flex items-center space-x-3 transition cursor-pointer">
                     <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                     <span>Grade Entry & Calculator</span>
                 </button>
 
-                <button onclick="switchTab('templates')" id="nav-templates" class="w-full text-left px-4 py-3 rounded-xl font-medium text-xs text-stone-700 hover:bg-stone-200/60 transition flex items-center space-x-3">
+                <button onclick="switchTab('templates')" id="nav-templates" aria-current="false" class="w-full text-left px-4 py-3 rounded-xl font-medium text-xs flex items-center space-x-3 transition cursor-pointer">
                     <i class="fa-solid fa-sliders" aria-hidden="true"></i>
                     <span>Professor Templates</span>
                 </button>
 
-                <button type="button" id="nav-archive" onclick="switchTab('archive')" class="w-full text-left px-4 py-3 rounded-xl font-medium text-xs text-stone-700 hover:bg-stone-200/60 transition flex items-center space-x-3">
+                <button type="button" id="nav-archive" onclick="switchTab('archive')" aria-current="false" class="w-full text-left px-4 py-3 rounded-xl font-medium text-xs flex items-center space-x-3 transition cursor-pointer">
                     <i class="fa-solid fa-box-archive" aria-hidden="true"></i>
                     <span>Semester Archive</span>
                 </button>
             </div>
 
-            <div class="sidebar-expanded-only pt-4 border-t border-stone-300/80 text-[11px] text-stone-500 font-medium">
+            <div class="sidebar-expanded-only pt-4 border-t border-stone-200 text-[11px] text-stone-500 font-medium">
                 <p>Student Account</p>
             </div>
         </aside>
@@ -132,17 +132,17 @@
                     </div>
 
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Grade summary">
-                        <div class="rounded-2xl border border-stone-200 bg-stone-50 p-4">
+                        <div class="rounded-2xl border border-stone-200 bg-[#fbf9f5] p-4">
                             <p class="text-[10px] font-bold uppercase tracking-wide text-stone-500">Current GWA</p>
                             <p id="studentAnalyticsGwa" class="mt-1 text-2xl font-black text-maroon-900">--</p>
                             <p id="studentAnalyticsGwaNote" class="mt-1 text-[11px] text-stone-500">No finalized subjects yet</p>
                         </div>
-                        <div class="rounded-2xl border border-stone-200 bg-stone-50 p-4">
+                        <div class="rounded-2xl border border-stone-200 bg-[#fbf9f5] p-4">
                             <p class="text-[10px] font-bold uppercase tracking-wide text-stone-500">Finalized Subjects</p>
                             <p id="studentAnalyticsCompleted" class="mt-1 text-2xl font-black text-slate-800">0 / 0</p>
                             <p class="mt-1 text-[11px] text-stone-500">Included in server-calculated GWA</p>
                         </div>
-                        <div class="rounded-2xl border border-stone-200 bg-stone-50 p-4">
+                        <div class="rounded-2xl border border-stone-200 bg-[#fbf9f5] p-4">
                             <p class="text-[10px] font-bold uppercase tracking-wide text-stone-500">At or Within Target</p>
                             <p id="studentAnalyticsOnTarget" class="mt-1 text-2xl font-black text-emerald-700">0 / 0</p>
                             <p class="mt-1 text-[11px] text-stone-500">Among finalized subjects</p>
@@ -197,7 +197,7 @@
                         </table>
                     </div>
 
-                    <div class="p-4 bg-stone-50 rounded-2xl border border-stone-200 flex flex-wrap items-center justify-between gap-4">
+                    <div class="p-4 bg-[#fbf9f5] rounded-2xl border border-stone-200 flex flex-wrap items-center justify-between gap-4">
                         <div class="flex flex-wrap items-baseline gap-x-6 gap-y-2 text-xs">
                             <div class="flex items-baseline gap-1">
                                 <span class="text-stone-500 font-medium">Total Units:</span>
@@ -251,17 +251,17 @@
                 <p id="archive-session-status" class="empty:hidden text-xs text-stone-600" role="status">Loading archived terms…</p>
 
                 <dl id="archive-summary" class="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Archive summary">
-                    <div class="rounded-2xl border border-stone-200 bg-stone-50 p-4">
+                    <div class="rounded-2xl border border-stone-200 bg-white p-4">
                         <dt class="text-[10px] font-bold uppercase tracking-wide text-stone-500">Archived Terms</dt>
-                        <dd id="archive-stat-terms" class="mt-1 text-2xl font-black text-maroon-900">—</dd>
+                        <dd id="archive-stat-terms" class="mt-1 text-2xl font-black text-slate-900">—</dd>
                     </div>
-                    <div class="rounded-2xl border border-stone-200 bg-stone-50 p-4">
+                    <div class="rounded-2xl border border-stone-200 bg-white p-4">
                         <dt class="text-[10px] font-bold uppercase tracking-wide text-stone-500">Archived Courses</dt>
-                        <dd id="archive-stat-courses" class="mt-1 text-2xl font-black text-maroon-900">—</dd>
+                        <dd id="archive-stat-courses" class="mt-1 text-2xl font-black text-slate-900">—</dd>
                     </div>
-                    <div class="rounded-2xl border border-stone-200 bg-stone-50 p-4">
+                    <div class="rounded-2xl border border-stone-200 bg-white p-4">
                         <dt class="text-[10px] font-bold uppercase tracking-wide text-stone-500">Restorable Courses</dt>
-                        <dd id="archive-stat-restorable" class="mt-1 text-2xl font-black text-maroon-900">—</dd>
+                        <dd id="archive-stat-restorable" class="mt-1 text-2xl font-black text-slate-900">—</dd>
                     </div>
                 </dl>
 
@@ -367,8 +367,9 @@
 
     <script src="js/config.js"></script>
     <script src="js/api.js"></script>
+    <script src="js/protected-page.js"></script>
     <script src="js/archive/semester-archive.js?v=20261204-11"></script>
-    <script src="js/student-dashboard.js?v=20261204-11"></script>
+    <script src="js/student-dashboard.js?v=20261205-2"></script>
     <script type="module" src="js/rba/student-dashboard.js?v=20261204-3"></script>
 </body>
 </html>

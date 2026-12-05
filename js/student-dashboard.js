@@ -31,16 +31,7 @@ function isValidStudentAnalytics(analytics) {
 async function bootstrapStudentDashboard() {
     switchTab(window.location.hash.slice(1) || 'dashboard', false);
     try {
-        const session = await API.session();
-        if (!session.authenticated) {
-            window.location.replace('index.html');
-            return;
-        }
-        const professor = session.user.roleId === 2 || session.user.role.toLowerCase() === 'professor';
-        if (professor) {
-            window.location.replace('professor_dashboard.html' + (window.location.hash === '#archive' ? '#archive' : ''));
-            return;
-        }
+        if (!await ProtectedPage.requireSession()) return;
 
         semesterArchive = initializeSemesterArchive('student', async () => {
             await dashboardReady;
@@ -365,7 +356,7 @@ function renderEnrolledTemplates() {
         card.className = 'bg-white p-5 rounded-3xl border border-stone-200 shadow-sm space-y-3';
 
         const componentsHtml = Object.entries(periodLabels).map(([period, label]) => `
-            <section class="min-w-0 rounded-xl border border-stone-200 bg-white/70 p-3">
+            <section class="min-w-0 rounded-xl border border-stone-200 bg-[#fbf9f5] p-3">
                 <div class="flex items-center justify-between gap-3">
                     <p class="font-bold text-maroon-900">${label}</p>
                     <span class="shrink-0 font-bold text-maroon-900">100%</span>
@@ -390,7 +381,7 @@ function renderEnrolledTemplates() {
                 </div>
                 <div class="text-right">
                     <span class="text-[10px] uppercase font-bold text-stone-400 block">Class Code</span>
-                    <span class="font-mono font-black text-maroon-900 text-sm bg-stone-100 px-2.5 py-1 rounded-lg border border-stone-200 inline-block mt-0.5">${escapeGradeText(course.classCode)}</span>
+                    <span class="font-mono font-black text-maroon-900 text-sm bg-[#fbf9f5] px-2.5 py-1 rounded-lg border border-stone-200 inline-block mt-0.5">${escapeGradeText(course.classCode)}</span>
                 </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -409,9 +400,6 @@ function switchTab(tabId, updateHistory = true) {
         document.getElementById(`tab-content-${id}`).classList.toggle('hidden', !active);
         const desktopButton = document.getElementById(`nav-${id}`);
         const mobileButton = document.getElementById(`mobile-${id}`);
-        desktopButton.className = active
-            ? 'w-full text-left px-4 py-3 rounded-xl font-bold text-xs flex items-center space-x-3 bg-maroon-100 text-maroon-900 border border-maroon-200 cursor-pointer'
-            : 'w-full text-left px-4 py-3 rounded-xl font-medium text-xs text-stone-700 hover:bg-stone-200/60 transition flex items-center space-x-3 cursor-pointer';
         mobileButton.className =
             `flex-1 rounded-xl px-3 py-2 text-xs font-bold ${active ? 'bg-maroon-900 text-white' : 'bg-stone-200 text-stone-700'}`;
         desktopButton.setAttribute('aria-current', active ? 'location' : 'false');
@@ -728,12 +716,7 @@ async function logoutStudent() {
         }
     }
 
-    try {
-        await API.post('/auth/logout', {});
-    } catch {
-        // The session may already be gone.
-    }
-    window.location.href = 'index.html';
+    await ProtectedPage.logout();
 }
 
 function renderStudentTrendChart() {
@@ -774,7 +757,7 @@ function renderStudentTrendChart() {
     });
 
     const options = {
-        colors: ['#4a0415', '#3b82f6'],
+        colors: ['#4a0415', '#a16207'],
         backgroundColor: 'transparent',
         fontName: 'Inter',
         fontSize: 11,
