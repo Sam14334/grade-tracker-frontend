@@ -1,58 +1,60 @@
 (() => {
-    const toggle = document.querySelector('.sidebar-toggle');
-    const sidebar = toggle && document.getElementById(toggle.getAttribute('aria-controls'));
+    const sidebar = document.getElementById('app-sidebar');
     if (!sidebar) return;
 
-    const storageKey = 'gradeseer.sidebarCollapsed';
+    const hoverMedia = window.matchMedia('(min-width: 48rem) and (hover: hover) and (pointer: fine)');
+
+    function hasKeyboardFocus() {
+        return sidebar.querySelector(':focus-visible') !== null;
+    }
+
+    function notifyAfterSlide() {
+        const [slide] = sidebar.getAnimations();
+        if (!slide) {
+            sidebar.dispatchEvent(new Event('sidebar:toggle', { bubbles: true }));
+            return;
+        }
+
+        slide.finished.then(() => {
+            sidebar.dispatchEvent(new Event('sidebar:toggle', { bubbles: true }));
+        }).catch(() => {
+            // A new interaction superseded this transition.
+        });
+    }
 
     function setCollapsed(collapsed) {
+        if (sidebar.hasAttribute('data-collapsed') === collapsed) return;
+
         sidebar.toggleAttribute('data-collapsed', collapsed);
-        toggle.setAttribute('aria-expanded', String(!collapsed));
-        toggle.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
         for (const item of sidebar.querySelectorAll('a, button')) {
             if (collapsed) item.title = item.textContent.trim();
             else item.removeAttribute('title');
         }
-    }
-
-    async function notifyAfterSlide() {
-        const [slide] = sidebar.getAnimations();
-        try {
-            if (slide) await slide.finished;
-        } catch {
-            // A new toggle superseded this transition.
-            return;
-        }
-        toggle.dispatchEvent(new Event('sidebar:toggle', { bubbles: true }));
-    }
-
-    function restoreCollapsed() {
-        try {
-            const saved = sessionStorage.getItem(storageKey);
-            if (saved !== null) setCollapsed(saved === 'true');
-        } catch {
-            // The sidebar still works when browser storage is unavailable.
-        }
-    }
-
-    restoreCollapsed();
-    window.addEventListener('pageshow', (event) => {
-        if (event.persisted) {
-            restoreCollapsed();
-            notifyAfterSlide();
-        }
-    });
-
-    toggle.addEventListener('click', () => {
-        const collapsed = !sidebar.hasAttribute('data-collapsed');
-        setCollapsed(collapsed);
-        try {
-            sessionStorage.setItem(storageKey, String(collapsed));
-        } catch {
-            // The current page can still use the chosen state.
-        }
         notifyAfterSlide();
+    }
+
+    setCollapsed(hoverMedia.matches && !sidebar.matches(':hover'));
+
+    sidebar.addEventListener('pointerenter', () => {
+        if (hoverMedia.matches) setCollapsed(false);
     });
 
-    toggle.hidden = false;
+    sidebar.addEventListener('pointerleave', () => {
+        if (hoverMedia.matches && !hasKeyboardFocus()) setCollapsed(true);
+    });
+
+    sidebar.addEventListener('focusin', () => setCollapsed(false));
+    sidebar.addEventListener('focusout', () => {
+        window.setTimeout(() => {
+            if (hoverMedia.matches) {
+                if (!sidebar.matches(':hover') && !hasKeyboardFocus()) setCollapsed(true);
+            } else {
+                setCollapsed(false);
+            }
+        });
+    });
+
+    hoverMedia.addEventListener('change', event => {
+        setCollapsed(event.matches && !sidebar.matches(':hover') && !hasKeyboardFocus());
+    });
 })();

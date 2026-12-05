@@ -11,6 +11,8 @@ let scholarshipRiskSessionKey = '';
 let scholarshipRiskReviewEnrollmentId = null;
 let trendChartResizeTimer = null;
 let trendChartResizeListenerAttached = false;
+let trendChartResizeObserver = null;
+let trendChartRenderedWidth = 0;
 
 document.addEventListener("DOMContentLoaded", bootstrapStudentDashboard);
 window.addEventListener('popstate', () => switchTab(window.location.hash.slice(1) || 'dashboard', false));
@@ -430,16 +432,28 @@ function scheduleTrendChart() {
         google.charts.load('current', { 'packages': ['corechart'] });
         google.charts.setOnLoadCallback(() => {
             if (!trendChartResizeListenerAttached) {
-                const redrawTrendChart = () => {
-                    window.clearTimeout(trendChartResizeTimer);
-                    trendChartResizeTimer = window.setTimeout(renderStudentTrendChart, 150);
+                const scheduleRedraw = () => {
+                    if (document.getElementById('tab-content-dashboard').classList.contains('hidden')) return;
+                    const chartElement = document.getElementById('student_trend_chart');
+                    if (!chartElement || chartElement.clientWidth <= 0 ||
+                        Math.abs(chartElement.clientWidth - trendChartRenderedWidth) < 1 ||
+                        trendChartResizeTimer !== null) return;
+                    trendChartResizeTimer = window.setTimeout(() => {
+                        trendChartResizeTimer = null;
+                        if (!document.getElementById('tab-content-dashboard').classList.contains('hidden') &&
+                            Math.abs(chartElement.clientWidth - trendChartRenderedWidth) >= 1) {
+                            renderStudentTrendChart();
+                        }
+                    }, 60);
                 };
-                const redrawAfterSidebarTransition = () => {
-                    window.clearTimeout(trendChartResizeTimer);
-                    window.requestAnimationFrame(renderStudentTrendChart);
-                };
-                window.addEventListener('resize', redrawTrendChart, { passive: true });
-                document.addEventListener('sidebar:toggle', redrawAfterSidebarTransition);
+                const chartElement = document.getElementById('student_trend_chart');
+                if ('ResizeObserver' in window && chartElement) {
+                    trendChartResizeObserver = new ResizeObserver(scheduleRedraw);
+                    trendChartResizeObserver.observe(chartElement);
+                } else {
+                    window.addEventListener('resize', scheduleRedraw, { passive: true });
+                    document.addEventListener('sidebar:toggle', scheduleRedraw);
+                }
                 trendChartResizeListenerAttached = true;
             }
             renderStudentTrendChart();
@@ -587,7 +601,7 @@ function renderGradesTable() {
 
     studentGradesData.forEach(item => {
         const tr = document.createElement('tr');
-        tr.className = 'transition-colors hover:bg-stone-50/80';
+        tr.className = 'student-grade-row';
         const courseUrl = `course_scores.html?enrollment_id=${item.enrollmentId}`;
         let percentageText = '';
         if (Number.isFinite(item.percentage)) {
@@ -629,10 +643,7 @@ function renderGradesTable() {
                 </select>
             </td>
             <td class="p-3">
-                <span class="${item.grade === null ? 'text-stone-500' : item.grade <= 2.50 ? 'text-emerald-700' : 'text-rose-700'} font-bold text-[11px]">
-                    <i class="fa-solid ${item.grade === null ? 'fa-minus' : item.grade <= 2.50 ? 'fa-check-circle' : 'fa-triangle-exclamation'} mr-1"></i>
-                    ${item.grade === null ? escapeGradeText(item.gradeStatus ?? 'Not entered') : item.grade <= 2.50 ? 'PL Valid (≤ 2.50)' : 'PL Ineligible (> 2.50)'}
-                </span>
+                ${renderStudentCourseStatus(item)}
             </td>
             <td class="p-3 text-center">
                 <button type="button" aria-label="Remove ${escapeGradeText(item.subject)}" onclick="removeSubjectRow(${item.id})" ${item.isTermArchived ? 'disabled title="This term was archived by your professor."' : ''} class="text-rose-500 hover:text-rose-700 transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40">
@@ -647,6 +658,42 @@ function renderGradesTable() {
             targetSelect.addEventListener('change', () => handleTargetChange(item.id, targetSelect));
         }
     });
+}
+
+function renderStudentCourseStatus(item) {
+    if (!Number.isFinite(item.grade)) {
+        const statusDetails = {
+            Incomplete: { label: 'Missing scores', tone: 'warning', icon: 'fa-circle-exclamation' },
+            'In Progress': { label: 'In progress', tone: 'info', icon: 'fa-hourglass-half' },
+            'Invalid weights': { label: 'Course setup issue', tone: 'warning', icon: 'fa-triangle-exclamation' }
+        };
+        const status = statusDetails[item.gradeStatus] ?? {
+            label: item.gradeStatus || 'Grade missing',
+            tone: 'warning',
+            icon: 'fa-circle-exclamation'
+        };
+        return `<span class="student-status-badge" data-status="${status.tone}">
+            <i class="fa-solid ${status.icon}" aria-hidden="true"></i>${escapeGradeText(status.label)}
+        </span>`;
+    }
+
+    const hasTarget = Number.isFinite(item.target);
+    const meetsTarget = hasTarget && item.grade <= item.target;
+    const isPlEligible = item.grade <= 2.50;
+    const targetStatus = hasTarget ? (meetsTarget ? 'safe' : 'risk') : 'info';
+    const targetLabel = hasTarget ? (meetsTarget ? 'At target' : 'Needs attention') : 'Target unavailable';
+    const targetIcon = hasTarget
+        ? (meetsTarget ? 'fa-circle-check' : 'fa-triangle-exclamation')
+        : 'fa-circle-question';
+    return `<div class="flex flex-wrap items-center gap-1.5">
+        <span class="student-status-badge" data-status="${targetStatus}">
+            <i class="fa-solid ${targetIcon}" aria-hidden="true"></i>${targetLabel}
+        </span>
+        <span class="student-status-badge" data-status="${isPlEligible ? 'safe' : 'risk'}">
+            <i class="fa-solid ${isPlEligible ? 'fa-circle-check' : 'fa-triangle-exclamation'}" aria-hidden="true"></i>
+            ${isPlEligible ? 'PL Valid (≤ 2.50)' : 'PL Ineligible (> 2.50)'}
+        </span>
+    </div>`;
 }
 
 async function handleTargetChange(itemId, select) {
@@ -744,7 +791,9 @@ function renderStudentTrendChart() {
     const data = new google.visualization.DataTable();
     data.addColumn('string', 'Subject');
     data.addColumn('number', 'Current Grade');
+    data.addColumn({ type: 'string', role: 'style' });
     data.addColumn('number', 'Target Grade');
+    data.addColumn({ type: 'string', role: 'style' });
 
     const courses = [...studentGradesData].sort((a, b) => {
         if (a.grade === null && b.grade !== null) return 1;
@@ -753,47 +802,85 @@ function renderStudentTrendChart() {
     });
 
     courses.forEach(item => {
-        data.addRow([item.subject, item.grade, item.target]);
+        const meetsTarget = Number.isFinite(item.grade)
+            && Number.isFinite(item.target)
+            && item.grade <= item.target;
+        const currentGradeColor = meetsTarget ? '#b9e8c9' : '#f2bdc7';
+        data.addRow([
+            item.subject,
+            item.grade,
+            `color: ${currentGradeColor}`,
+            item.target,
+            'color: #f4d98f'
+        ]);
     });
 
-    const options = {
-        colors: ['#4a0415', '#a16207'],
-        backgroundColor: 'transparent',
-        fontName: 'Inter',
-        fontSize: 11,
-        bar: { groupWidth: '58%' },
-        vAxis: {
-            title: 'Grade (lower is better)',
-            direction: 1,
-            viewWindow: { min: 1, max: 5 },
-            ticks: window.studentDashboardData.gradeScale,
-            textStyle: { color: '#57534e', fontSize: 10 },
-            titleTextStyle: { color: '#57534e', fontSize: 11 },
-            gridlines: { color: '#e7e5e4' },
-            baselineColor: '#d6d3d1'
-        },
-        hAxis: {
-            textStyle: { color: '#57534e', fontSize: 10 },
-            slantedText: courses.length > 5,
-            slantedTextAngle: 35,
-            baselineColor: '#d6d3d1'
-        },
-        legend: { position: 'top', alignment: 'end', textStyle: { color: '#44403c', fontSize: 11 } },
-        chartArea: { left: 58, top: 28, width: '82%', height: '66%' },
-        tooltip: { trigger: 'focus' }
+    const drawChart = element => {
+        if (element === chartElement) trendChartRenderedWidth = element.clientWidth;
+        const compact = element.clientWidth > 0 && element.clientWidth < 640;
+        const options = {
+            colors: ['#b9e8c9', '#f4d98f'],
+            backgroundColor: 'transparent',
+            fontName: 'Inter',
+            fontSize: 11,
+            bar: { groupWidth: '58%' },
+            vAxis: {
+                title: 'Grade',
+                direction: -1,
+                baseline: 5,
+                viewWindow: { min: 1, max: 5 },
+                ticks: [1, 2, 3, 5],
+                textStyle: { color: '#57534e', fontSize: 10 },
+                titleTextStyle: { color: '#57534e', fontSize: 10 },
+                gridlines: { color: '#e7e5e4' },
+                baselineColor: '#d6d3d1'
+            },
+            hAxis: {
+                textStyle: { color: '#57534e', fontSize: compact ? 8 : 10 },
+                slantedText: courses.length > (compact ? 3 : 5),
+                slantedTextAngle: compact ? 45 : 35,
+                baselineColor: '#d6d3d1'
+            },
+            legend: { position: 'none' },
+            chartArea: { left: 48, top: 28, width: compact ? '82%' : '92%', height: compact ? '60%' : '66%' },
+            tooltip: { trigger: 'focus' }
+        };
+        const chart = new google.visualization.ColumnChart(element);
+        google.visualization.events.addListener(chart, 'ready', () => {
+            const barColors = new Set([
+                '#b9e8c9',
+                '#f2bdc7',
+                '#f4d98f',
+                'rgb(185,232,201)',
+                'rgb(242,189,199)',
+                'rgb(244,217,143)'
+            ]);
+            element.querySelectorAll('svg rect').forEach(bar => {
+                const fill = (bar.getAttribute('fill') || bar.style.fill || '')
+                    .toLowerCase()
+                    .replace(/\s+/g, '');
+                if (barColors.has(fill)) {
+                    bar.setAttribute('rx', '5');
+                    bar.setAttribute('ry', '5');
+                }
+            });
+        });
+        chart.draw(data, options);
     };
 
     document.getElementById('expandStudentChartButton').disabled = false;
-    new google.visualization.ColumnChart(chartElement).draw(data, options);
+    drawChart(chartElement);
 
     if (document.getElementById('studentChartDialog').open) {
         const expandedChart = document.getElementById('student_trend_chart_expanded');
-        new google.visualization.ColumnChart(expandedChart).draw(data, options);
+        drawChart(expandedChart);
     }
 }
 
 function renderStudentAnalyticsSummary() {
     const analytics = dashboardData.analytics;
+    const aboveTarget = Math.max(0, analytics.finalizedSubjects - analytics.atOrWithinTarget);
+    const awaitingGrades = Math.max(0, analytics.totalSubjects - analytics.finalizedSubjects);
 
     document.getElementById('studentAnalyticsGwa').textContent = analytics.currentGwa === null
         ? '--'
@@ -805,6 +892,61 @@ function renderStudentAnalyticsSummary() {
         `${analytics.finalizedSubjects} / ${analytics.totalSubjects}`;
     document.getElementById('studentAnalyticsOnTarget').textContent =
         `${analytics.atOrWithinTarget} / ${analytics.finalizedSubjects}`;
+    const aboveTargetElement = document.getElementById('studentAnalyticsAboveTarget');
+    aboveTargetElement.textContent = String(aboveTarget);
+    aboveTargetElement.classList.toggle('text-rose-700', aboveTarget > 0);
+    aboveTargetElement.classList.toggle('text-emerald-700', aboveTarget === 0);
+    document.getElementById('studentAnalyticsNeedsAttentionNote').textContent = awaitingGrades
+        ? `${awaitingGrades} ${awaitingGrades === 1 ? 'course still needs' : 'courses still need'} scores`
+        : aboveTarget > 0
+            ? 'Review your course targets'
+            : analytics.totalSubjects
+                ? 'All finalized courses meet targets'
+                : 'No enrolled courses yet';
+
+    renderStudentCourseStatusSummary();
+}
+
+function renderStudentCourseStatusSummary() {
+    const counts = dashboardData.courses.reduce((summary, course) => {
+        if (course.gradeStatus === 'Incomplete') summary.missingScores += 1;
+        if (course.gradeStatus === 'In Progress') summary.inProgress += 1;
+        if (course.gradeStatus === 'Invalid weights') summary.setupIssues += 1;
+        return summary;
+    }, { missingScores: 0, inProgress: 0, setupIssues: 0 });
+    const statusSummary = document.getElementById('studentCourseStatusSummary');
+    const items = [
+        {
+            count: counts.missingScores,
+            tone: 'warning',
+            icon: 'fa-circle-exclamation',
+            label: counts.missingScores === 1 ? 'course needs scores' : 'courses need scores'
+        },
+        {
+            count: counts.inProgress,
+            tone: 'info',
+            icon: 'fa-hourglass-half',
+            label: counts.inProgress === 1 ? 'course in progress' : 'courses in progress'
+        },
+        {
+            count: counts.setupIssues,
+            tone: 'warning',
+            icon: 'fa-triangle-exclamation',
+            label: counts.setupIssues === 1 ? 'course setup issue' : 'course setup issues'
+        }
+    ].filter(item => item.count > 0);
+
+    statusSummary.replaceChildren(...items.map(item => {
+        const badge = document.createElement('span');
+        badge.className = 'student-status-badge';
+        badge.dataset.status = item.tone;
+        const icon = document.createElement('i');
+        icon.className = `fa-solid ${item.icon}`;
+        icon.setAttribute('aria-hidden', 'true');
+        badge.append(icon, document.createTextNode(`${item.count} ${item.label}`));
+        return badge;
+    }));
+    statusSummary.hidden = items.length === 0;
 }
 
 window.addSubjectRow = function () {

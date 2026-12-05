@@ -4,12 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Grade Tracker - Class Standing</title>
-    <link rel="stylesheet" href="css/tailwind-app.css?v=20261205-1">
+    <link rel="stylesheet" href="css/tailwind-app.css?v=20261205-11">
     <link rel="stylesheet" href="css/diagnostics.css?v=20261204-3">
     <link rel="stylesheet" href="css/semester-archive.css">
-    <link rel="stylesheet" href="css/sidebar.css?v=20261205-1">
+    <link rel="stylesheet" href="css/sidebar.css?v=20261205-3">
     <link rel="stylesheet" href="css/dashboard-typography.css?v=20261204-1">
-    <script defer src="js/sidebar.js?v=20261204-5"></script>
+    <link rel="stylesheet" href="css/dashboard-surfaces.css?v=20261205-6">
+    <script defer src="js/sidebar.js?v=20261205-1"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
@@ -46,7 +47,6 @@
         <!-- Sidebar Navigation -->
         <aside id="app-sidebar" class="app-sidebar border-r px-3 py-5 shrink-0 hidden md:flex flex-col justify-between">
             <div>
-                <p class="sidebar-expanded-only px-3 pb-2 text-[9px] uppercase tracking-wider font-extrabold text-stone-400">Main Menu</p>
                 <div class="space-y-1">
                     <button type="button" onclick="switchProfessorTab('standing')" id="nav-standing" aria-current="location" class="w-full text-left px-3 py-2.5 rounded-lg font-medium text-[11px] flex items-center space-x-3 transition">
                         <i class="fa-solid fa-chart-column w-4 text-center" aria-hidden="true"></i>
@@ -68,11 +68,9 @@
                 <p id="standingRefreshStatus" role="status">Loading standings...</p>
             </div>
         </aside>
-        <button type="button" class="sidebar-toggle" aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse sidebar" hidden></button>
-
         <!-- Main Workspace -->
-        <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-7 space-y-5">
-            <div class="flex flex-wrap gap-2 md:hidden">
+        <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-7 space-y-6">
+            <div class="dashboard-mobile-nav flex flex-wrap gap-2 md:hidden">
                 <button type="button" id="mobile-standing" onclick="switchProfessorTab('standing')" class="flex-1 rounded-xl bg-maroon-900 px-3 py-2 text-xs font-bold text-white">Class Standing</button>
                 <button type="button" id="mobile-templates" onclick="switchProfessorTab('templates')" class="flex-1 rounded-xl bg-stone-200 px-3 py-2 text-xs font-bold text-stone-700">Course Templates</button>
                 <button type="button" id="mobile-archive" onclick="switchProfessorTab('archive')" class="flex-1 rounded-xl bg-stone-200 px-3 py-2 text-xs font-bold text-stone-700">Semester Archive</button>
@@ -84,7 +82,6 @@
                 <div class="flex items-center justify-between gap-4">
                     <div>
                         <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Class Standing Overview</h2>
-                        <p class="text-xs text-stone-500 mt-0.5">Current standings from saved scores · Updated automatically</p>
                     </div>
                     <div class="flex flex-wrap items-center justify-end gap-2">
                         <span id="standingDate" class="hidden sm:inline text-xs font-semibold text-stone-400"></span>
@@ -92,7 +89,7 @@
                     </div>
                 </div>
 
-                <div class="bg-white px-3.5 py-3 rounded-xl border border-stone-200 shadow-sm flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <div class="dashboard-card bg-white px-3.5 py-3 rounded-xl border border-stone-200 shadow-sm flex flex-col sm:flex-row sm:items-center gap-2.5">
                     <label for="courseFilter" class="text-xs font-bold text-stone-600 whitespace-nowrap"><i class="fa-regular fa-folder-open text-maroon-800 mr-1"></i>Course / Section:</label>
                     <select id="courseFilter" class="w-full sm:w-auto sm:min-w-72 px-3 py-2 rounded-lg border border-stone-200 bg-stone-50 text-xs font-bold text-slate-800">
                         <option value="all">All Enrolled Sections (Overall Standing)</option>
@@ -100,41 +97,41 @@
                     <p id="courseScopeLabel" class="sm:ml-auto text-xs text-stone-500">Across all your active classes</p>
                 </div>
 
-                <section class="bg-white rounded-xl border border-stone-200 shadow-sm overflow-hidden">
+                <section class="dashboard-card bg-white rounded-xl border border-stone-200 shadow-sm overflow-hidden">
                     <div class="grid grid-cols-2 xl:grid-cols-4 divide-x divide-y xl:divide-y-0 divide-stone-100">
-                        <article class="px-4 py-3">
+                        <article class="bg-[#f8eef0] px-4 py-3">
                             <p class="text-[11px] uppercase tracking-wide font-bold text-stone-500">Top Performer</p>
                             <p id="topPerformerValue" class="mt-1 text-base font-black text-slate-900">—</p>
                             <p id="topPerformerName" class="text-[11px] text-stone-600 mt-0.5 truncate">No graded students</p>
                         </article>
-                        <article class="px-4 py-3">
+                        <article class="bg-[#f5f2eb] px-4 py-3">
                             <p class="text-[11px] uppercase tracking-wide font-bold text-stone-500">Average Standing</p>
                             <p id="classAverageValue" class="mt-1 text-base font-black text-slate-900">—</p>
-                            <p class="text-[11px] text-stone-600 mt-0.5">Based on saved scores</p>
                         </article>
-                        <article class="px-4 py-3">
+                        <article class="bg-[#edf5f0] px-4 py-3">
                             <p class="text-[11px] uppercase tracking-wide font-bold text-stone-500">Total Enrollments</p>
                             <p id="enrolledCountValue" class="mt-1 text-base font-black text-slate-900">0</p>
                             <p id="courseCountNote" class="text-[11px] text-stone-600 mt-0.5">Across 0 courses</p>
                         </article>
-                        <article class="px-4 py-3">
+                        <article class="bg-[#fbf0ec] px-4 py-3">
                             <p class="text-[11px] uppercase tracking-wide font-bold text-stone-500">At Risk (&lt;75%)</p>
                             <p id="atRiskValue" class="mt-1 text-base font-black text-rose-700">0 Students</p>
-                            <p class="text-[11px] text-rose-700 mt-0.5">Current standing below 75%</p>
                         </article>
                     </div>
                 </section>
 
                 <div id="courseSummaryList" class="hidden" aria-hidden="true"></div>
 
-                <section class="bg-white rounded-xl border border-stone-200 shadow-sm p-3 sm:p-4 space-y-3">
+                <section class="dashboard-card bg-white rounded-xl border border-stone-200 shadow-sm p-3 sm:p-4 space-y-3">
                     <div class="flex items-center justify-between gap-3 flex-wrap">
                         <div>
                             <h3 class="text-xs font-extrabold text-slate-800"><i class="fa-solid fa-chart-simple text-maroon-800 mr-1.5"></i>Class Standing Distribution</h3>
-                            <p class="text-[11px] text-stone-600 mt-0.5">Distribution of students' current overall standings</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 text-[11px]">
-                            <span class="inline-flex items-center gap-1.5 rounded-md bg-stone-50 px-2 py-1 text-stone-600 border border-stone-100"><span class="w-2 h-2 rounded-sm bg-maroon-100 border border-maroon-200"></span>Student count</span>
+                            <span class="inline-flex items-center gap-1.5 rounded-md bg-stone-50 px-2 py-1 text-stone-600 border border-stone-100"><span class="w-2 h-2 rounded-sm bg-[#f2bdc7] border border-stone-200" aria-hidden="true"></span>Below 75%</span>
+                            <span class="inline-flex items-center gap-1.5 rounded-md bg-stone-50 px-2 py-1 text-stone-600 border border-stone-100"><span class="w-2 h-2 rounded-sm bg-[#b9e8c9] border border-stone-200" aria-hidden="true"></span>75–89%</span>
+                            <span class="inline-flex items-center gap-1.5 rounded-md bg-stone-50 px-2 py-1 text-stone-600 border border-stone-100"><span class="w-2 h-2 rounded-sm bg-[#f4d98f] border border-stone-200" aria-hidden="true"></span>90–100%</span>
+                            <span class="text-stone-600">Bar height = students</span>
                             <span class="inline-flex items-center gap-1.5 rounded-md bg-stone-50 px-2 py-1 text-stone-600 border border-stone-100"><span class="w-3 h-0.5 bg-maroon-900"></span>Normal curve</span>
                         </div>
                     </div>
@@ -155,11 +152,11 @@
                         </h3>
                     </summary>
                     <div class="rba-disclosure-content" id="cohortDiagnostics" aria-live="polite">
-                        <p class="rba-placeholder">Cohort insights appear once at least three students in a class have saved scores.</p>
+                        <p class="rba-placeholder">Cohort insights require scores from at least three students.</p>
                     </div>
                 </details>
 
-                <section class="bg-white p-3 sm:p-4 rounded-xl border border-stone-200 shadow-sm space-y-3">
+                <section class="dashboard-card bg-white p-3 sm:p-4 rounded-xl border border-stone-200 shadow-sm space-y-3">
                     <div class="flex flex-col gap-3">
                         <div class="flex items-center justify-between gap-3 flex-wrap">
                             <h3 class="text-sm font-extrabold text-slate-800"><i class="fa-solid fa-award text-maroon-800 mr-1.5"></i>Class Standing Leaderboard</h3>
@@ -181,14 +178,14 @@
                             <input id="studentSearch" type="search" placeholder="Search student..." class="w-full md:w-52 px-3 py-2 rounded-lg border border-stone-200 text-xs outline-none focus:border-maroon-800">
                         </div>
                     </div>
-                    <div class="overflow-x-auto">
+                    <div class="dashboard-scroll-region overflow-x-auto" tabindex="0" role="region" aria-label="Class standing leaderboard; scroll horizontally to see all columns">
                         <table class="w-full text-left border-collapse text-xs min-w-[900px]">
                             <thead id="standingTableHead"></thead>
                             <tbody id="standingTableBody" class="divide-y divide-stone-100"></tbody>
                         </table>
                     </div>
                     <p id="standingEmptyState" class="hidden text-center text-xs text-stone-600 py-8">No students match these filters.</p>
-                    <p class="text-[11px] text-stone-500">Coverage is the course weight represented by components with saved scores. Ranks are provisional until all components have scores.</p>
+                    <p class="text-[11px] text-stone-500">Coverage is scored weight; ranks remain provisional until all components are scored.</p>
                 </section>
             </section>
 
@@ -197,7 +194,6 @@
                     <div>
                         <p class="mb-1 text-[9px] font-bold uppercase tracking-wider text-maroon-800">Academics <span class="mx-1 text-stone-300">/</span> Syllabus Configuration</p>
                         <h2 class="text-xl sm:text-2xl font-black tracking-tight text-slate-900">Grade Template Builder</h2>
-                        <p class="mt-1 text-[10px] text-stone-500">Define grading components and weights, then share a class code with students.</p>
                     </div>
                     <div class="flex items-center gap-2">
                         <span id="templatesDate" class="hidden text-[10px] font-semibold text-stone-400 md:inline"></span>
@@ -214,13 +210,12 @@
                     <div id="templateEditor" class="space-y-3 xl:col-span-8">
                         <form id="publishTemplateForm" onsubmit="return validatePublishForm(event)" class="flex flex-col gap-3 text-xs">
                             <input type="hidden" name="template_id" id="templateIdInput" value="0">
-                            <section class="rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
+                            <section class="dashboard-card rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
                                 <div class="mb-3 flex items-center justify-between border-b border-stone-100 pb-2">
                                     <div>
                                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-slate-800">Course Overview</h3>
                                         <p id="templateEditorTitle" tabindex="-1" class="mt-0.5 text-[9px] text-stone-500">Create a new course template</p>
                                     </div>
-                                    <i class="fa-regular fa-rectangle-list text-sm text-stone-300"></i>
                                 </div>
                                 <p id="editingTemplateNote" class="mb-3 rounded-lg bg-amber-50 p-2 text-[9px] text-amber-800 hidden"></p>
                                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-12">
@@ -239,7 +234,7 @@
                                 </div>
                             </section>
 
-                            <section class="rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
+                            <section class="dashboard-card rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
                                 <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                                     <div>
                                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-slate-800">Evaluation Breakdown</h3>
@@ -253,11 +248,11 @@
                                         <h4 class="text-[9px] font-extrabold text-maroon-900">Midterms Components</h4>
                                         <span id="weightTotalBadge-midterms" class="rounded-full bg-rose-50 px-2 py-1 text-[8px] font-bold text-rose-700">0% / 100%</span>
                                     </div>
-                                    <div class="mb-1 hidden grid-cols-[minmax(0,1fr)_5rem_4rem_1.5rem] gap-2 px-2 text-[7px] font-bold uppercase tracking-wide text-stone-400 sm:grid">
-                                        <span>Category name</span><span>Weight (%)</span><span>Exam</span><span>Action</span>
+                                    <div class="-ml-2 mb-1 hidden grid-cols-[1.75rem_minmax(0,1fr)_5rem_5rem] gap-2 text-[7px] font-bold uppercase tracking-wide text-stone-400 sm:grid">
+                                        <span aria-hidden="true"></span><span class="relative -left-7">Category name</span><span>Weight (%)</span><span>Exam</span>
                                     </div>
                                     <div class="space-y-1.5" id="componentContainer-midterms"></div>
-                                    <button type="button" onclick="addComponentRow('midterms')" class="mt-2 rounded-md border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-[8px] font-bold text-stone-700 hover:bg-stone-100"><i class="fa-solid fa-plus mr-1"></i>Add Midterms Component</button>
+                                    <button type="button" onclick="addComponentRow('midterms')" class="ml-7 mt-2 rounded-md border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-[8px] font-bold text-stone-700 hover:bg-stone-100"><i class="fa-solid fa-plus mr-1"></i>Add Midterms Component</button>
                                 </section>
 
                                 <section class="period-components border-t border-stone-100 py-3" data-period="finals">
@@ -265,11 +260,11 @@
                                         <h4 class="text-[9px] font-extrabold text-maroon-900">Finals Components</h4>
                                         <span id="weightTotalBadge-finals" class="rounded-full bg-rose-50 px-2 py-1 text-[8px] font-bold text-rose-700">0% / 100%</span>
                                     </div>
-                                    <div class="mb-1 hidden grid-cols-[minmax(0,1fr)_5rem_4rem_1.5rem] gap-2 px-2 text-[7px] font-bold uppercase tracking-wide text-stone-400 sm:grid">
-                                        <span>Category name</span><span>Weight (%)</span><span>Exam</span><span>Action</span>
+                                    <div class="-ml-2 mb-1 hidden grid-cols-[1.75rem_minmax(0,1fr)_5rem_5rem] gap-2 text-[7px] font-bold uppercase tracking-wide text-stone-400 sm:grid">
+                                        <span aria-hidden="true"></span><span class="relative -left-7">Category name</span><span>Weight (%)</span><span>Exam</span>
                                     </div>
                                     <div class="space-y-1.5" id="componentContainer-finals"></div>
-                                    <button type="button" onclick="addComponentRow('finals')" class="mt-2 rounded-md border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-[8px] font-bold text-stone-700 hover:bg-stone-100"><i class="fa-solid fa-plus mr-1"></i>Add Finals Component</button>
+                                    <button type="button" onclick="addComponentRow('finals')" class="ml-7 mt-2 rounded-md border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-[8px] font-bold text-stone-700 hover:bg-stone-100"><i class="fa-solid fa-plus mr-1"></i>Add Finals Component</button>
                                 </section>
                                 <div class="mt-1 border-t border-stone-100 pt-3">
                                     <div class="mb-1 flex items-center justify-between text-[8px]">
@@ -283,16 +278,14 @@
                             </section>
                             <div class="flex flex-wrap items-center justify-between gap-2 px-1">
                                 <a id="cancelEditingLink" href="professor_dashboard.html#templates" class="hidden text-[9px] font-bold text-stone-500 hover:text-maroon-900">Cancel editing</a>
-                                <p class="ml-auto text-[8px] text-stone-400">Class codes are generated when a template is first published.</p>
                             </div>
                         </form>
                     </div>
 
                     <aside class="space-y-3 xl:col-span-4">
-                        <section class="rounded-xl border border-stone-200 bg-white p-4 text-center shadow-sm sm:p-5">
+                        <section class="dashboard-card rounded-xl border border-stone-200 bg-white p-4 text-center shadow-sm sm:p-5">
                             <div class="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-amber-50 text-amber-600"><i class="fa-solid fa-key text-xs"></i></div>
                             <h3 class="mt-2 text-sm font-extrabold uppercase tracking-wide text-slate-800">Class Distribution Code</h3>
-                            <p class="mt-1 text-xs text-stone-400">Share this code with students to join your class.</p>
                             <div class="mt-3 rounded-lg border border-stone-200 bg-[#fbf9f5] p-3">
                                 <p id="classCodeCourseLabel" class="text-xs font-bold uppercase tracking-wide text-maroon-800">New class template</p>
                                 <p id="classCodeDisplay" class="mt-1 font-mono text-lg font-black tracking-[0.18em] text-slate-800">—</p>
@@ -307,20 +300,12 @@
                             </div>
                         </section>
 
-                        <section class="rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
-                            <div class="flex items-center justify-between gap-2">
-                                <h3 class="text-[9px] font-extrabold text-slate-800">How Class Codes Work</h3>
-                                <span class="rounded bg-amber-50 px-1.5 py-1 text-[7px] font-bold uppercase text-amber-700">Auto sync</span>
-                            </div>
-                            <p class="mt-2 text-[8px] leading-relaxed text-stone-500">After you publish, students can enter the class code from their dashboard. Your course evaluation weights will be added to their grade tracker automatically.</p>
-                        </section>
-
                         <section class="space-y-2">
                             <div class="flex items-center justify-between">
                                 <h3 class="text-[9px] font-extrabold text-slate-800">Active Course Templates</h3>
                                 <span id="templateCountBadge" class="rounded-full bg-stone-100 px-2 py-0.5 text-[7px] font-bold text-stone-500">0 templates</span>
                             </div>
-                            <div class="space-y-2" id="publishedTemplatesList"></div>
+                            <div class="professor-template-list space-y-2" id="publishedTemplatesList" tabindex="0" role="region" aria-label="Active course templates"></div>
                         </section>
                     </aside>
                 </div>
@@ -330,7 +315,6 @@
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h2 id="archive-title" class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Semester Archive</h2>
-                        <p class="mt-0.5 text-xs text-stone-500">Browse past teaching semesters, archived sections, and final class results.</p>
                     </div>
                     <button type="button" id="archive-active-term" disabled class="rounded-lg border border-stone-300 bg-maroon-900 px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:border-stone-300 disabled:bg-stone-200 disabled:text-stone-500 disabled:opacity-100">
                         <i class="fa-solid fa-box-archive mr-1" aria-hidden="true"></i><span id="archive-active-term-label">Loading archive…</span>
@@ -339,7 +323,7 @@
 
                 <p id="archive-session-status" class="empty:hidden text-xs text-stone-600" role="status">Loading archived terms…</p>
 
-                <dl id="archive-summary" class="grid grid-cols-1 divide-y divide-stone-100 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0" aria-label="Archive summary">
+                <dl id="archive-summary" class="dashboard-card grid grid-cols-1 divide-y divide-stone-100 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0" aria-label="Archive summary">
                     <div class="px-4 py-3">
                         <dt class="text-[11px] font-bold uppercase tracking-wide text-stone-500">Archived Terms</dt>
                         <dd id="archive-stat-terms" class="mt-1 text-base font-black text-slate-900">—</dd>
@@ -359,7 +343,7 @@
                     <form id="archive-term-form" class="space-y-4 p-5">
                         <div>
                             <h2 id="archive-term-dialog-title" class="text-lg font-bold text-slate-900">Archive active semester</h2>
-                            <p class="mt-1 text-xs text-stone-500">All your currently active classes will move into Semester Archive under this term name. Students will see them in their archives, and score entry will close.</p>
+                            <p class="mt-1 text-xs text-stone-500">Archiving closes score entry and moves active classes to this term.</p>
                         </div>
                         <label for="archive-term-name" class="block text-xs font-semibold text-stone-700">Term name</label>
                         <input id="archive-term-name" name="semesterName" required maxlength="100" autocomplete="off" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-maroon-800 focus:outline-none" placeholder="e.g. First Semester 2026–2027">
@@ -431,7 +415,7 @@
                     </div>
                     <div id="standingDialogBreakdown" class="grid grid-cols-2 gap-2 sm:grid-cols-3"></div>
                 </section>
-                <p class="px-1 text-[11px] leading-relaxed text-stone-500">Component percentages are calculated from saved assessment scores. Each component's course weight is half its configured period weight.</p>
+                <p class="px-1 text-[11px] leading-relaxed text-stone-500">Each component's course weight is half its configured period weight.</p>
             </div>
             <footer class="flex justify-end border-t border-stone-200 bg-[#f7f3eb] px-4 py-3">
                 <button type="button" onclick="document.getElementById('standingDialog').close()" class="rounded-lg bg-maroon-900 px-4 py-2 text-xs font-bold text-white hover:bg-maroon-800">Close Breakdown</button>
@@ -486,11 +470,12 @@
     </dialog>
 
     <template id="componentRowTemplate">
-        <div class="grid grid-cols-1 items-center gap-2 rounded-lg border border-stone-100 bg-white p-2 sm:grid-cols-[minmax(0,1fr)_4rem_5rem_1.75rem] sm:border-0 sm:bg-transparent sm:p-0 component-row">
+        <div class="-ml-2 grid grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-2 rounded-lg border border-stone-100 bg-white p-2 sm:grid-cols-[1.75rem_minmax(0,1fr)_5rem_5rem] sm:border-0 sm:bg-transparent sm:p-0 component-row">
             <input type="hidden" class="comp-id" value="">
+            <button type="button" onclick="removeRow(this)" aria-label="Remove component" class="remove-component flex h-7 w-7 items-center justify-center rounded-md text-rose-500 hover:bg-rose-50 hover:text-rose-700 disabled:text-stone-300 disabled:cursor-not-allowed"><i class="fa-solid fa-xmark"></i></button>
             <input type="text" placeholder="Category name" maxlength="100" required class="comp-name min-w-0 w-full rounded-md border border-stone-300 px-2.5 py-2 text-[9px] font-medium text-slate-800 outline-none focus:border-maroon-800">
-            <input type="number" placeholder="Weight" min="1" max="100" step="1" oninput="calculateTotalWeight()" required class="comp-weight w-full rounded-md border border-stone-300 px-2 py-2 text-[9px] font-semibold text-slate-800 outline-none focus:border-maroon-800">
-            <div class="flex flex-wrap gap-x-3 gap-y-1">
+            <input type="number" placeholder="Weight" min="1" max="100" step="1" oninput="calculateTotalWeight()" required class="comp-weight col-start-2 w-full rounded-md border border-stone-300 px-2 py-2 text-[9px] font-semibold text-slate-800 outline-none focus:border-maroon-800 sm:col-start-auto">
+            <div class="col-start-2 flex flex-wrap gap-x-3 gap-y-1 sm:col-start-auto">
                 <label class="flex cursor-pointer items-center gap-1.5 text-[10px] font-semibold">
                     <input type="checkbox" value="1" class="comp-attendance h-3.5 w-3.5 accent-maroon-900"> Attendance
                 </label>
@@ -498,7 +483,6 @@
                     <input type="checkbox" value="1" class="comp-exam h-3.5 w-3.5 accent-maroon-900"> Exam
                 </label>
             </div>
-            <button type="button" onclick="removeRow(this)" aria-label="Remove component" class="remove-component flex h-7 w-7 items-center justify-center rounded-md text-rose-500 hover:bg-rose-50 hover:text-rose-700 disabled:text-stone-300 disabled:cursor-not-allowed"><i class="fa-solid fa-xmark"></i></button>
         </div>
     </template>
 
@@ -507,7 +491,7 @@
     <script src="js/protected-page.js"></script>
     <script src="js/archive/semester-archive.js?v=20261204-11"></script>
     <script src="js/professor-attendance.js?v=20261205-2"></script>
-    <script src="js/professor-dashboard.js?v=20261205-6"></script>
+    <script src="js/professor-dashboard.js?v=20261205-8"></script>
     <script type="module" src="js/rba/professor-dashboard.js?v=20261205-1"></script>
 </body>
 </html>
