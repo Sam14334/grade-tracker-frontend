@@ -59,6 +59,10 @@ function escapeScoreText(value) {
     })[character]);
 }
 
+function isProfessorManaged(component) {
+    return component.is_attendance === true || component.is_professor_managed === true;
+}
+
 function renderCourse(data) {
     document.title = `${data.course.code} Scores - Grade Tracker`;
     document.getElementById('courseCodeTitle').textContent = data.course.code;
@@ -101,7 +105,7 @@ function renderCourse(data) {
             section.dataset.nextIndex = String(rows.length);
             section.className = 'score-component bg-white p-5 sm:p-6 rounded-3xl border border-stone-200 shadow-sm space-y-4';
 
-            if (component.is_professor_managed === true) {
+            if (isProfessorManaged(component)) {
                 section.dataset.professorManaged = '1';
                 section.dataset.lockedEntries = JSON.stringify(entries);
                 section.dataset.lockedEarned = String(entries.reduce((total, entry) => total + Number(entry.raw_score), 0));
@@ -159,7 +163,7 @@ function renderCourse(data) {
         });
     });
 
-    document.getElementById('saveScoresButton').disabled = isTermArchived || !data.components.some(component => !component.is_professor_managed);
+    document.getElementById('saveScoresButton').disabled = isTermArchived || data.components.every(isProfessorManaged);
     if (isTermArchived) {
         container.querySelectorAll('input, button').forEach(control => {
             control.disabled = true;

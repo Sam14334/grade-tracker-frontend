@@ -275,17 +275,8 @@ function appendComponentRow(period, component = null, locked = false) {
     examInput.checked = Boolean(component?.is_exam);
     const attendanceInput = row.querySelector('.comp-attendance');
     attendanceInput.checked = Boolean(component?.is_attendance);
-    const managedInput = row.querySelector('.comp-prof-managed');
-    managedInput.defaultChecked = Boolean(component?.is_professor_managed);
-    managedInput.checked = managedInput.defaultChecked;
-
-    examInput.addEventListener('change', () => {
-        if (examInput.checked) attendanceInput.checked = false;
-        limitExam(examInput);
-    });
-    attendanceInput.addEventListener('change', () => {
-        if (attendanceInput.checked) examInput.checked = false;
-    });
+    examInput.addEventListener('change', () => limitComponentType(examInput, attendanceInput, '.comp-exam'));
+    attendanceInput.addEventListener('change', () => limitComponentType(attendanceInput, examInput, '.comp-attendance'));
 
     const weightInput = row.querySelector('.comp-weight');
     weightInput.name = `components[${period}][${index}][weight]`;
@@ -305,11 +296,14 @@ function addComponentRow(period) {
     appendComponentRow(period);
 }
 
-function limitExam(input) {
-    if (!input.checked) return;
-    input.closest('.period-components').querySelectorAll('.comp-exam').forEach(other => {
-        if (other !== input) other.checked = false;
-    });
+function limitComponentType(input, opposite, selector) {
+    if (input.checked) {
+        opposite.checked = false;
+        input.closest('.period-components').querySelectorAll(selector).forEach(other => {
+            if (other !== input) other.checked = false;
+        });
+    }
+    emitTemplateDraft();
 }
 
 function removeRow(button) {
@@ -350,18 +344,13 @@ function collectDraftComponents() {
     document.querySelectorAll('.period-components').forEach(section => {
         const period = section.dataset.period;
         section.querySelectorAll('.component-row').forEach(row => {
-            const component = {
+            components[period].push({
                 id: row.querySelector('.comp-id').value,
                 name: row.querySelector('.comp-name').value,
                 weight: row.querySelector('.comp-weight').value,
                 is_exam: row.querySelector('.comp-exam').checked ? '1' : '0',
                 is_attendance: row.querySelector('.comp-attendance').checked
-            };
-            const managed = row.querySelector('.comp-prof-managed');
-            if (!component.id || managed.checked !== managed.defaultChecked) {
-                component.is_professor_managed = managed.checked;
-            }
-            components[period].push(component);
+            });
         });
     });
     return components;
@@ -389,6 +378,10 @@ function validatePublishForm(event) {
     for (const section of document.querySelectorAll('.period-components')) {
         if (section.querySelectorAll('.comp-exam:checked').length > 1) {
             alert('Each period can have at most one checked exam.');
+            return false;
+        }
+        if (section.querySelectorAll('.comp-attendance:checked').length > 1) {
+            alert('Each period can have at most one Attendance component.');
             return false;
         }
     }
@@ -661,19 +654,10 @@ window.refreshProfessorDataAfterImport = async () => {
     const editingId = editingTemplateId;
     const detail = await API.get('/templates/' + editingId);
     if (editingId !== editingTemplateId) return;
-    const merged = new Map(detail.template.components.map(component => [component.id, component]));
     for (const section of document.querySelectorAll('.period-components')) {
         const period = section.dataset.period;
         for (const row of section.querySelectorAll('.component-row')) {
             const id = row.querySelector('.comp-id').value;
-            const key = period + '_' + id;
-            const current = merged.get(key);
-            if (!current) continue;
-            const checkbox = row.querySelector('.comp-prof-managed');
-            const checked = checkbox.checked;
-            const changed = checked !== checkbox.defaultChecked;
-            checkbox.defaultChecked = Boolean(current.is_professor_managed);
-            checkbox.checked = changed ? checked : checkbox.defaultChecked;
             if (detail.lockedComponents?.[period]?.includes(Number(id))) {
                 const remove = row.querySelector('.remove-component');
                 remove.disabled = true;
