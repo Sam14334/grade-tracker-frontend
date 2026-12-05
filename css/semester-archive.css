@@ -1,0 +1,27 @@
+.archive-student-tables {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    align-items: start;
+    gap: .75rem;
+    margin-top: .75rem;
+    overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @supports selector(details::details-content) {
+        .archive-course::details-content {
+            display: grid;
+            grid-template-rows: 0fr;
+            overflow: clip;
+            transition: grid-template-rows 180ms ease, content-visibility 180ms allow-discrete;
+        }
+
+        .archive-course[open]::details-content {
+            grid-template-rows: 1fr;
+        }
+
+        .archive-course-body {
+            min-height: 0;
+        }
+    }
+}

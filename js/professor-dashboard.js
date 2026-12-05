@@ -99,6 +99,7 @@ function initProfessorDashboard(editData) {
     renderTemplateForm(editData?.template ?? null, editData?.lockedComponents ?? {});
     renderTemplatesList();
     initializeClassStanding();
+    window.initializeAttendanceImport();
     initializeStandingDialogScrollLock();
     showProfessorFlash();
 
@@ -272,6 +273,10 @@ function appendComponentRow(period, component = null, locked = false) {
     const examInput = row.querySelector('.comp-exam');
     examInput.name = `components[${period}][${index}][is_exam]`;
     examInput.checked = Boolean(component?.is_exam);
+    const attendanceInput = row.querySelector('.comp-attendance');
+    attendanceInput.checked = Boolean(component?.is_attendance);
+    examInput.addEventListener('change', () => limitComponentType(examInput, attendanceInput, '.comp-exam'));
+    attendanceInput.addEventListener('change', () => limitComponentType(attendanceInput, examInput, '.comp-attendance'));
 
     const weightInput = row.querySelector('.comp-weight');
     weightInput.name = `components[${period}][${index}][weight]`;
@@ -291,11 +296,14 @@ function addComponentRow(period) {
     appendComponentRow(period);
 }
 
-function limitExam(input) {
-    if (!input.checked) return;
-    input.closest('.period-components').querySelectorAll('.comp-exam').forEach(other => {
-        if (other !== input) other.checked = false;
-    });
+function limitComponentType(input, opposite, selector) {
+    if (input.checked) {
+        opposite.checked = false;
+        input.closest('.period-components').querySelectorAll(selector).forEach(other => {
+            if (other !== input) other.checked = false;
+        });
+    }
+    emitTemplateDraft();
 }
 
 function removeRow(button) {
@@ -340,7 +348,8 @@ function collectDraftComponents() {
                 id: row.querySelector('.comp-id').value,
                 name: row.querySelector('.comp-name').value,
                 weight: row.querySelector('.comp-weight').value,
-                is_exam: row.querySelector('.comp-exam').checked ? '1' : '0'
+                is_exam: row.querySelector('.comp-exam').checked ? '1' : '0',
+                is_attendance: row.querySelector('.comp-attendance').checked
             });
         });
     });
@@ -369,6 +378,10 @@ function validatePublishForm(event) {
     for (const section of document.querySelectorAll('.period-components')) {
         if (section.querySelectorAll('.comp-exam:checked').length > 1) {
             alert('Each period can have at most one checked exam.');
+            return false;
+        }
+        if (section.querySelectorAll('.comp-attendance:checked').length > 1) {
+            alert('Each period can have at most one Attendance component.');
             return false;
         }
     }
@@ -627,6 +640,34 @@ async function refreshStandings() {
         refreshingStandings = false;
     }
 }
+
+window.getStandingCourses = () => standingCourses;
+
+window.refreshProfessorDataAfterImport = async () => {
+    await loadProfessorCourses();
+    updateCourseOptions();
+    renderClassStanding();
+    renderTemplatesList();
+    emitCohortContext();
+
+    if (!editingTemplateId || !initialTemplate) return;
+    const editingId = editingTemplateId;
+    const detail = await API.get('/templates/' + editingId);
+    if (editingId !== editingTemplateId) return;
+    for (const section of document.querySelectorAll('.period-components')) {
+        const period = section.dataset.period;
+        for (const row of section.querySelectorAll('.component-row')) {
+            const id = row.querySelector('.comp-id').value;
+            if (detail.lockedComponents?.[period]?.includes(Number(id))) {
+                const remove = row.querySelector('.remove-component');
+                remove.disabled = true;
+                remove.title = 'This component has saved scores.';
+            }
+        }
+    }
+    initialTemplate = detail.template;
+    initialLockedComponents = detail.lockedComponents || {};
+};
 
 function selectedCourses() {
     const selectedId = document.getElementById('courseFilter').value;
