@@ -148,6 +148,29 @@
         return rows;
     }
 
+    let spreadsheetRequest;
+
+    function loadAttendanceSpreadsheet() {
+        if (window.XLSX) return Promise.resolve(window.XLSX);
+        if (!spreadsheetRequest) {
+            const script = document.createElement('script');
+            script.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+            spreadsheetRequest = new Promise((resolve, reject) => {
+                const failed = () => {
+                    script.remove();
+                    reject(new Error('Spreadsheet tools could not load. Reopen Attendance Sheet to retry.'));
+                };
+                script.addEventListener('load', () => window.XLSX ? resolve(window.XLSX) : failed(), { once: true });
+                script.addEventListener('error', failed, { once: true });
+                document.head.appendChild(script);
+            }).catch(error => {
+                spreadsheetRequest = undefined;
+                throw error;
+            });
+        }
+        return spreadsheetRequest;
+    }
+
     function initializeAttendanceImport() {
         const byId = id => document.getElementById(id);
         const dialog = byId('attendanceImportDialog');
@@ -159,6 +182,7 @@
         const preview = byId('attendancePreview');
         const previewRows = byId('attendancePreviewRows');
         const status = byId('attendanceStatus');
+        const spreadsheetStatus = byId('attendanceSpreadsheetStatus');
         const confirm = byId('attendanceConfirm');
         const close = byId('attendanceClose');
         const downloadExcel = byId('attendanceDownloadExcel');
@@ -168,14 +192,17 @@
         let rows = [];
         let targetVersion = 0;
         let importing = false;
+        let loadingRoster = true;
 
         const course = () => window.getStandingCourses().find(item => String(item.id) === courseSelect.value);
         const targetComponents = () => (course()?.components ?? []).filter(item => item.period === period.value && item.is_attendance === true);
         const component = () => targetComponents().find(item => String(item.database_id) === componentSelect.value);
 
-        function setDownloadAvailability(loading) {
+        function setDownloadAvailability(loading = loadingRoster) {
+            loadingRoster = loading;
             downloadExcel.disabled = loading || !window.XLSX;
             downloadCsv.disabled = loading;
+            file.disabled = loading || importing || !window.XLSX;
         }
 
         function clearPreview() {
@@ -262,14 +289,40 @@
             loadRoster();
         }
 
-        byId('openAttendanceImportBtn').addEventListener('click', () => {
+        byId('openAttendanceImportBtn').addEventListener('click', async () => {
+            dialog.showModal();
+            const request = ++targetVersion;
+            roster = undefined;
+            clearPreview();
+            courseSelect.disabled = true;
+            period.disabled = true;
+            componentSelect.disabled = true;
+            setDownloadAvailability(true);
+            status.textContent = 'Loading active classes…';
+            spreadsheetStatus.hidden = Boolean(window.XLSX);
+            spreadsheetStatus.textContent = window.XLSX ? '' : 'Loading spreadsheet tools…';
+            loadAttendanceSpreadsheet().then(() => {
+                if (!dialog.open) return;
+                spreadsheetStatus.hidden = true;
+                spreadsheetStatus.textContent = '';
+                setDownloadAvailability();
+            }).catch(error => {
+                if (dialog.open) spreadsheetStatus.textContent = error.message;
+            });
+            try {
+                await window.ensureProfessorStandings();
+            } catch (error) {
+                if (request === targetVersion && dialog.open) status.textContent = error.message;
+                return;
+            }
+            if (request !== targetVersion || !dialog.open) return;
             const courses = window.getStandingCourses();
             const current = byId('courseFilter').value;
             const options = courses.map(item => new Option(item.code + ' — ' + item.title, item.id));
             courseSelect.replaceChildren(...(options.length ? options : [new Option('No active classes', '')]));
             courseSelect.disabled = !options.length;
+            period.disabled = false;
             if (courses.some(item => String(item.id) === current)) courseSelect.value = current;
-            dialog.showModal();
             updateComponents();
         });
         courseSelect.addEventListener('change', updateComponents);
@@ -322,7 +375,7 @@
                 if (!/\.(xlsx|xls|csv)$/i.test(selected.name) || selected.size > MAX_FILE_SIZE) {
                     throw new Error('Choose an .xlsx, .xls, or .csv file no larger than 2 MB.');
                 }
-                if (!window.XLSX) throw new Error('The spreadsheet reader did not load. Reload and try again.');
+                if (!window.XLSX) throw new Error('Spreadsheet tools are unavailable. Reopen Attendance Sheet to retry.');
                 const bytes = await selected.arrayBuffer();
                 if (request !== targetVersion || file.files[0] !== selected) return;
                 const workbook = window.XLSX.read(bytes, { type: 'array', raw: true, cellNF: true, cellFormula: true });
@@ -364,6 +417,7 @@
                 importing = false;
                 close.disabled = false;
                 controls.forEach(control => { control.disabled = false; });
+                setDownloadAvailability();
                 confirm.disabled = !rows.length;
             }
         });
@@ -373,6 +427,7 @@
             if (importing) event.preventDefault();
         });
         dialog.addEventListener('close', () => {
+            if (dialog.open) return;
             targetVersion++;
             clearPreview();
         });

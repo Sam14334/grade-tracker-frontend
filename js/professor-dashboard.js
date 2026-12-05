@@ -7,22 +7,39 @@ const professorTabs = {
 };
 
 let enrolledTemplates = [];
+let displayedClassCodeId;
+let templatesLoaded = false;
+let templatesRequest;
 let semesterArchive;
 let professorDashboardReady = false;
+let activeProfessorTab;
 let standingCourses = [];
 let standingGradeScale = [];
 let activeStandingFilter = 'all';
-let refreshingStandings = false;
+let standingsRequest;
+let standingsRevision = 0;
+let loadedStandingsRevision = -1;
 let editingTemplateId = 0;
+let routedTemplateId = null;
+let editorRevision = 0;
+let loadingTemplate = false;
+const savingTemplateIds = new Set();
 let standingDialogPreviousOverflow = null;
 let initialTemplate = null;
 let initialLockedComponents = {};
 
 document.addEventListener("DOMContentLoaded", bootstrapProfessorDashboard);
-window.addEventListener('popstate', () => switchProfessorTab(window.location.hash.slice(1) || 'standing', false));
+window.addEventListener('popstate', () => switchProfessorTab(professorTabFromLocation(), false));
+
+function professorTabFromLocation() {
+    const tab = window.location.hash.slice(1);
+    if (Object.hasOwn(professorTabs, tab)) return tab;
+    const params = new URLSearchParams(window.location.search);
+    return ['edit', 'error', 'template'].some(key => params.has(key)) ? 'templates' : 'standing';
+}
 
 async function bootstrapProfessorDashboard() {
-    switchProfessorTab(window.location.hash.slice(1) || 'standing', false);
+    switchProfessorTab(professorTabFromLocation(), false);
     try {
         const session = await API.session();
         if (!session.authenticated) {
@@ -43,71 +60,64 @@ async function bootstrapProfessorDashboard() {
         document.getElementById('standingDate').textContent = dateText;
         document.getElementById('templatesDate').textContent = dateText;
 
-        const params = new URLSearchParams(window.location.search);
-        editingTemplateId = Number(params.get('edit')) || 0;
-
         semesterArchive = initializeSemesterArchive('professor', async () => {
-            await dashboardReady;
-            await loadProfessorCourses();
-            if (editingTemplateId > 0 && !enrolledTemplates.some(template => Number(template.id) === editingTemplateId)) {
-                initialTemplate = null;
-                initialLockedComponents = {};
-                renderTemplateForm(null, {});
+            invalidateStandings();
+            await loadProfessorTemplates({ force: true });
+            if (routedTemplateId > 0 && !enrolledTemplates.some(template => Number(template.id) === routedTemplateId)) {
+                replaceTemplateRoute(0);
+                await openProfessorTemplate(0, { updateHistory: false });
             }
-            renderTemplatesList();
-            updateCourseOptions();
-            renderClassStanding();
-            emitCohortContext();
+            if (activeProfessorTab === 'standing') await refreshStandings();
         });
-        if (window.location.hash === '#archive') semesterArchive.show();
-        const dashboardReady = loadProfessorCourses().then(async () => {
-            const editData = editingTemplateId > 0 ? await API.get(`/templates/${editingTemplateId}`) : null;
-            initProfessorDashboard(editData);
-            professorDashboardReady = true;
-        });
-        await dashboardReady;
+        initProfessorDashboard();
+        professorDashboardReady = true;
+        switchProfessorTab(professorTabFromLocation(), false);
     } catch (error) {
-        if (error.status === 401) {
-            window.location.replace('index.html');
-            return;
-        }
-        if (error.status === 404 && editingTemplateId > 0) {
-            showProfessorAlert(error.message, 'error');
-            window.setTimeout(() => window.location.replace('professor_dashboard.html#templates'), 1500);
-            return;
-        }
-        showProfessorAlert(error.message, 'error');
+        handleProfessorLoadError(error);
     }
 }
 
-async function loadProfessorCourses() {
-    const [templatesData, standingsData] = await Promise.all([
-        API.get('/templates'),
-        API.get('/professor/standings'),
-    ]);
-    if (!Array.isArray(templatesData.templates) || !Array.isArray(standingsData.courses)) {
-        throw new Error('The dashboard returned invalid course data. Please reload this page.');
+async function loadProfessorTemplates({ force = false } = {}) {
+    if (force) templatesLoaded = false;
+    else if (templatesRequest) return templatesRequest.promise;
+    else if (templatesLoaded) return;
+
+    const request = { confirmedTemplates: new Map() };
+    request.promise = API.get('/templates').then(data => {
+        if (!Array.isArray(data.templates)) throw new Error('Invalid course template data.');
+        if (templatesRequest !== request) return;
+        enrolledTemplates = data.templates;
+        for (const template of request.confirmedTemplates.values()) upsertPublishedTemplate(template);
+        templatesLoaded = true;
+        renderTemplatesList();
+    });
+    templatesRequest = request;
+    try {
+        await request.promise;
+    } finally {
+        if (templatesRequest === request) templatesRequest = undefined;
     }
-    enrolledTemplates = templatesData.templates;
-    standingCourses = standingsData.courses;
-    standingGradeScale = standingsData.gradeScalePairs || standingsData.gradeScale || [];
 }
 
-function initProfessorDashboard(editData) {
-    initialTemplate = editData?.template ?? null;
-    initialLockedComponents = editData?.lockedComponents ?? {};
-    renderTemplateForm(editData?.template ?? null, editData?.lockedComponents ?? {});
-    renderTemplatesList();
+function initProfessorDashboard() {
     initializeClassStanding();
     window.initializeAttendanceImport();
     initializeStandingDialogScrollLock();
     showProfessorFlash();
 
+    for (const id of ['publishedTemplatesList', 'cancelEditingLink']) {
+        document.getElementById(id).addEventListener('click', followTemplateLink);
+    }
     document.getElementById('logoutBtn').addEventListener('click', logoutProfessor);
     setInterval(refreshStandings, 15000);
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) refreshStandings();
     });
+}
+
+function handleProfessorLoadError(error) {
+    if (error.status === 401) window.location.replace('index.html');
+    else showProfessorAlert(error.message);
 }
 
 function initializeStandingDialogScrollLock() {
@@ -148,7 +158,6 @@ function showProfessorAlert(message, type = 'error') {
 
 function showProfessorFlash() {
     const params = new URLSearchParams(window.location.search);
-    let tabHint = '';
 
     if (params.get('error')) {
         showProfessorAlert(params.get('error'), 'error');
@@ -159,22 +168,19 @@ function showProfessorFlash() {
         showProfessorAlert('Template updated. Enrolled students will see the changes when they reload their dashboard.', 'success');
     }
 
-    const hashTab = window.location.hash.slice(1);
-    if (Object.hasOwn(professorTabs, hashTab)) {
-        tabHint = hashTab;
-    } else if (params.has('error') || params.has('template') || params.has('edit')) {
-        tabHint = 'templates';
-    }
-
-    if (tabHint) switchProfessorTab(tabHint, false);
-
-    if (params.toString()) {
-        window.history.replaceState({}, document.title, window.location.pathname + (tabHint ? '#' + tabHint : ''));
+    if (['error', 'template', 'code'].some(key => params.has(key))) {
+        const url = new URL(window.location.href);
+        url.hash = professorTabFromLocation();
+        ['error', 'template', 'code'].forEach(key => url.searchParams.delete(key));
+        window.history.replaceState({}, '', url);
     }
 }
 
 function switchProfessorTab(tab, updateHistory = true) {
     if (!Object.hasOwn(professorTabs, tab)) return;
+    const enteredTab = activeProfessorTab !== tab;
+    activeProfessorTab = tab;
+    document.getElementById('standingRefreshStatus').hidden = tab !== 'standing';
 
     Object.entries(professorTabs).forEach(([name, section]) => {
         const active = name === tab;
@@ -194,10 +200,95 @@ function switchProfessorTab(tab, updateHistory = true) {
         window.history.pushState({}, document.title, `#${tab}`);
     }
 
-    if (tab === 'archive') semesterArchive?.show();
-    else semesterArchive?.hide();
+    if (!professorDashboardReady) return;
+    if (tab === 'archive') semesterArchive.show();
+    else semesterArchive.hide();
 
-    if (tab === 'standing' && professorDashboardReady) refreshStandings();
+    if (tab === 'standing') refreshStandings();
+    if (tab === 'templates') {
+        loadProfessorTemplates({ force: enteredTab && templatesLoaded }).catch(handleProfessorLoadError);
+        openProfessorTemplate(templateIdFromLocation(), { updateHistory: false });
+    }
+}
+
+function templateIdFromLocation() {
+    const id = Number(new URLSearchParams(window.location.search).get('edit'));
+    return Number.isSafeInteger(id) && id > 0 ? id : 0;
+}
+
+function templateUrl(templateId) {
+    const url = new URL(window.location.href);
+    url.hash = 'templates';
+    if (templateId) url.searchParams.set('edit', templateId);
+    else url.searchParams.delete('edit');
+    return url;
+}
+
+function replaceTemplateRoute(templateId) {
+    const url = templateUrl(templateId);
+    url.hash = window.location.hash;
+    window.history.replaceState({}, '', url);
+}
+
+function followTemplateLink(event) {
+    const link = event.target.closest('a');
+    if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    openProfessorTemplate(Number(link.dataset.templateId) || 0);
+}
+
+function syncTemplateEditorControls() {
+    const saving = savingTemplateIds.has(editingTemplateId);
+    const form = document.getElementById('publishTemplateForm');
+    form.inert = loadingTemplate || saving;
+    form.setAttribute('aria-busy', String(form.inert));
+    document.querySelector('button[name="btnPublishTemplate"]').disabled = form.inert;
+    document.getElementById('publishTemplateButtonText').textContent = editingTemplateId
+        ? (saving ? 'Saving…' : 'Save Changes')
+        : (saving ? 'Publishing…' : 'Save & Generate Code');
+}
+
+async function openProfessorTemplate(templateId, { updateHistory = true } = {}) {
+    if (updateHistory) {
+        const url = templateUrl(templateId);
+        if (url.href !== window.location.href) window.history.pushState({}, '', url);
+    }
+    if (routedTemplateId === templateId) return;
+    routedTemplateId = templateId;
+    const revision = ++editorRevision;
+    initialTemplate = null;
+    initialLockedComponents = {};
+    renderTemplateForm(null, {});
+    loadingTemplate = Boolean(templateId);
+    syncTemplateEditorControls();
+    if (!templateId) return;
+    document.getElementById('templateEditorTitle').textContent = 'Loading course template…';
+
+    try {
+        const detail = await API.get(`/templates/${templateId}`);
+        if (revision !== editorRevision) return;
+        if (Number(detail.template?.id) !== templateId) throw new Error('Invalid course template details.');
+        initialTemplate = detail.template;
+        initialLockedComponents = detail.lockedComponents || {};
+        cachePublishedTemplate(initialTemplate);
+        renderTemplateForm(initialTemplate, initialLockedComponents);
+    } catch (error) {
+        if (revision !== editorRevision) return;
+        replaceTemplateRoute(0);
+        routedTemplateId = 0;
+        renderTemplateForm(null, {});
+        handleProfessorLoadError(error);
+    } finally {
+        if (revision === editorRevision) {
+            loadingTemplate = false;
+            syncTemplateEditorControls();
+        }
+    }
+    if (updateHistory && revision === editorRevision && activeProfessorTab === 'templates' && editingTemplateId === templateId) {
+        const title = document.getElementById('templateEditorTitle');
+        title.focus({ preventScroll: true });
+        title.scrollIntoView({ block: 'center' });
+    }
 }
 
 function renderTemplateForm(template, lockedComponents) {
@@ -210,10 +301,6 @@ function renderTemplateForm(template, lockedComponents) {
     document.getElementById('courseCodeInput').value = template ? template.code : '';
     document.getElementById('courseTitleInput').value = template ? template.title : '';
     document.getElementById('courseUnitInput').value = template ? Number(template.units).toFixed(1) : '';
-
-    document.getElementById('publishTemplateButtonText').textContent = template
-        ? 'Save Changes'
-        : 'Save & Generate Code';
 
     const note = document.getElementById('editingTemplateNote');
     const cancelLink = document.getElementById('cancelEditingLink');
@@ -253,6 +340,7 @@ function renderTemplateForm(template, lockedComponents) {
 }
 
 function resetTemplateForm() {
+    if (loadingTemplate || savingTemplateIds.has(editingTemplateId)) return;
     const templateToRestore = editingTemplateId > 0 ? initialTemplate : null;
     renderTemplateForm(templateToRestore, templateToRestore ? initialLockedComponents : {});
 }
@@ -303,7 +391,6 @@ function limitComponentType(input, opposite, selector) {
             if (other !== input) other.checked = false;
         });
     }
-    emitTemplateDraft();
 }
 
 function removeRow(button) {
@@ -335,7 +422,6 @@ function calculateTotalWeight() {
         ? '100% / 100% (Valid)'
         : `${completePeriods} / 2 periods complete`;
     status.className = `font-bold ${valid ? 'text-emerald-700' : 'text-rose-700'}`;
-    emitTemplateDraft();
     return valid;
 }
 
@@ -356,20 +442,9 @@ function collectDraftComponents() {
     return components;
 }
 
-function emitTemplateDraft() {
-    document.dispatchEvent(new CustomEvent('rba:template-draft', {
-        detail: {
-            page: 'professor-draft',
-            templateId: editingTemplateId,
-            draftComponents: collectDraftComponents(),
-            courses: standingCourses,
-            gradeScale: standingGradeScale
-        }
-    }));
-}
-
 function validatePublishForm(event) {
     event.preventDefault();
+    if (loadingTemplate || savingTemplateIds.has(editingTemplateId)) return false;
 
     if (!calculateTotalWeight()) {
         alert('Midterms and Finals must each total 100%.');
@@ -386,84 +461,62 @@ function validatePublishForm(event) {
         }
     }
 
-    const button = document.querySelector('button[name="btnPublishTemplate"]');
-    button.disabled = true;
-    document.getElementById('publishTemplateButtonText').textContent = editingTemplateId !== 0 ? 'Saving...' : 'Publishing...';
-    submitTemplateForm(button);
+    submitTemplateForm();
     return false;
 }
 
-async function submitTemplateForm(button) {
-    const components = collectDraftComponents();
-
+async function submitTemplateForm() {
+    const templateId = editingTemplateId;
+    const revision = editorRevision;
     const payload = {
         courseCode: document.getElementById('courseCodeInput').value,
         courseTitle: document.getElementById('courseTitleInput').value,
         courseUnit: document.getElementById('courseUnitInput').value,
-        components
+        components: collectDraftComponents()
     };
 
+    savingTemplateIds.add(templateId);
+    syncTemplateEditorControls();
     try {
-        const data = editingTemplateId > 0
-            ? await API.put(`/templates/${editingTemplateId}`, payload)
+        const data = templateId
+            ? await API.put(`/templates/${templateId}`, payload)
             : await API.post('/templates', payload);
-        const savedTemplateId = editingTemplateId || Number(data.templateId);
-        const wasEditing = editingTemplateId > 0;
-
-        if (!Number.isInteger(savedTemplateId) || savedTemplateId <= 0) {
-            throw new Error('The template was saved, but its identifier was missing from the response.');
+        invalidateStandings();
+        const savedTemplate = data.template;
+        if (!savedTemplate?.id || Number(savedTemplate.id) !== Number(templateId || data.templateId)) {
+            throw new Error('Template saved. Reload the page to see the latest details.');
         }
-
-        button.disabled = false;
-        try {
-            const [templatesData, standingsData, detailData] = await Promise.all([
-                API.get('/templates'),
-                API.get('/professor/standings'),
-                API.get(`/templates/${savedTemplateId}`)
-            ]);
-            if (!Array.isArray(templatesData.templates) || !Array.isArray(standingsData.courses) || !detailData.template) {
-                throw new Error('The saved template refresh returned an invalid response.');
-            }
-
-            enrolledTemplates = templatesData.templates;
-            standingCourses = standingsData.courses;
-            const savedTemplate = enrolledTemplates.find(template => Number(template.id) === savedTemplateId);
-            if (!savedTemplate) throw new Error('The saved template could not be found in the refreshed template list.');
-
-            if (wasEditing) {
-                initialTemplate = detailData.template;
-                initialLockedComponents = detailData.lockedComponents || {};
-                renderTemplateForm(detailData.template, initialLockedComponents);
-            } else {
-                initialTemplate = null;
-                initialLockedComponents = {};
-                renderTemplateForm(null, {});
-            }
-            renderTemplatesList();
+        cachePublishedTemplate(savedTemplate);
+        if (revision === editorRevision) {
+            initialTemplate = templateId ? savedTemplate : null;
+            initialLockedComponents = templateId ? data.lockedComponents || {} : {};
+            renderTemplateForm(initialTemplate, initialLockedComponents);
             renderActiveClassCode(savedTemplate);
-            renderClassStanding();
-            emitCohortContext();
-
-            const generatedCode = savedTemplate.classCode || data.classCode;
-            showProfessorAlert(
-                wasEditing
-                    ? `${savedTemplate.code} was updated successfully. Students will see the changes when they reload their dashboard.`
-                    : `Template published successfully. Class Sync Code: ${generatedCode}. Share this code with your students.`,
-                'success'
-            );
-        } catch (refreshError) {
-            showProfessorAlert(
-                `Template saved successfully, but the dashboard could not refresh its latest data: ${refreshError.message}`,
-                'error'
-            );
-            document.getElementById('publishTemplateButtonText').textContent =
-                wasEditing ? 'Save Changes' : 'Save & Generate Code';
         }
+        showProfessorAlert(
+            templateId
+                ? `${savedTemplate.code} was updated successfully. Students will see the changes when they reload their dashboard.`
+                : `Template published successfully. Class Sync Code: ${savedTemplate.classCode}. Share this code with your students.`,
+            'success'
+        );
     } catch (error) {
-        showProfessorAlert(error.message, 'error');
-        button.disabled = false;
-        document.getElementById('publishTemplateButtonText').textContent = editingTemplateId > 0 ? 'Save Changes' : 'Save & Generate Code';
+        handleProfessorLoadError(error);
+    } finally {
+        savingTemplateIds.delete(templateId);
+        syncTemplateEditorControls();
     }
+}
+
+function cachePublishedTemplate(template) {
+    templatesRequest?.confirmedTemplates.set(Number(template.id), template);
+    upsertPublishedTemplate(template);
+    renderTemplatesList();
+}
+
+function upsertPublishedTemplate(template) {
+    const index = enrolledTemplates.findIndex(item => Number(item.id) === Number(template.id));
+    if (index < 0) enrolledTemplates.unshift(template);
+    else enrolledTemplates[index] = template;
 }
 
 function renderTemplatesList() {
@@ -480,7 +533,7 @@ function renderTemplatesList() {
 
     enrolledTemplates.forEach(tpl => {
         const card = document.createElement('div');
-        const enrollmentCount = standingCourses.find(course => String(course.id) === String(tpl.id))?.students.length ?? 0;
+        const enrollmentCount = tpl.enrollmentCount ?? 0;
         card.className = 'rounded-lg border border-stone-200 bg-white p-3 shadow-sm';
 
         card.innerHTML = `
@@ -491,7 +544,7 @@ function renderTemplatesList() {
                 </div>
                 <div class="flex shrink-0 items-center gap-1">
                     <button type="button" onclick="selectTemplateCode(${Number(tpl.id)})" class="rounded-md border border-stone-200 px-2 py-1 text-[7px] font-bold text-stone-600 hover:bg-stone-50">View Code</button>
-                    <a href="professor_dashboard.html?edit=${Number(tpl.id)}#templates" class="rounded-md bg-maroon-50 px-2 py-1 text-[7px] font-bold text-maroon-900 hover:bg-maroon-100">Edit</a>
+                    <a href="professor_dashboard.html?edit=${Number(tpl.id)}#templates" data-template-id="${Number(tpl.id)}" class="rounded-md bg-maroon-50 px-2 py-1 text-[7px] font-bold text-maroon-900 hover:bg-maroon-100">Edit</a>
                     <button type="button" onclick="removeTemplate(${Number(tpl.id)})" aria-label="Delete ${escapeHtml(tpl.code)} template" class="flex h-6 w-6 items-center justify-center rounded-md text-stone-400 hover:bg-rose-50 hover:text-rose-600"><i class="fa-solid fa-trash-can"></i></button>
                 </div>
             </div>
@@ -503,11 +556,13 @@ function renderTemplatesList() {
         container.appendChild(card);
     });
 
-    const activeTemplate = enrolledTemplates.find(template => Number(template.id) === editingTemplateId) || enrolledTemplates[0];
+    const activeTemplate = enrolledTemplates.find(template => Number(template.id) === displayedClassCodeId) ||
+        enrolledTemplates.find(template => Number(template.id) === editingTemplateId) || enrolledTemplates[0];
     renderActiveClassCode(activeTemplate);
 }
 
 function renderActiveClassCode(template) {
+    displayedClassCodeId = template ? Number(template.id) : undefined;
     const courseLabel = document.getElementById('classCodeCourseLabel');
     const codeDisplay = document.getElementById('classCodeDisplay');
     const copyButton = document.getElementById('copyClassCodeButton');
@@ -526,12 +581,11 @@ function renderActiveClassCode(template) {
         return;
     }
 
-    const course = standingCourses.find(item => String(item.id) === String(template.id));
     courseLabel.textContent = `${template.code} Class Code`;
     codeDisplay.textContent = template.classCode || '—';
     codeDisplay.dataset.code = template.classCode || '';
     copyButton.disabled = !template.classCode;
-    enrollmentCount.textContent = String(course?.students.length ?? 0);
+    enrollmentCount.textContent = String(template.enrollmentCount ?? 0);
     syncStatus.textContent = template.classCode ? 'Published' : 'Not published';
     syncStatus.className = template.classCode
         ? 'rounded-full bg-emerald-50 px-2 py-1 font-bold text-emerald-700'
@@ -567,9 +621,14 @@ async function removeTemplate(id) {
 
     try {
         await API.delete(`/templates/${id}`);
-        window.location.href = 'professor_dashboard.html#templates';
+        invalidateStandings();
+        if (routedTemplateId === id) {
+            replaceTemplateRoute(0);
+            await openProfessorTemplate(0, { updateHistory: false });
+        }
+        await loadProfessorTemplates({ force: true });
     } catch (error) {
-        showProfessorAlert(error.message, 'error');
+        handleProfessorLoadError(error);
     }
 }
 
@@ -594,7 +653,6 @@ function initializeClassStanding() {
         });
     });
     renderClassStanding();
-    document.getElementById('standingRefreshStatus').textContent = `Last updated: ${new Date().toLocaleTimeString()}`;
     emitCohortContext();
 }
 
@@ -611,17 +669,30 @@ function updateCourseOptions() {
     if (standingCourses.some(course => String(course.id) === selected)) courseFilter.value = selected;
 }
 
-async function refreshStandings() {
-    if (refreshingStandings || document.hidden || document.getElementById('standingSection').classList.contains('hidden')) return;
-    refreshingStandings = true;
+function invalidateStandings() {
+    standingsRevision++;
+}
+
+async function ensureProfessorStandings() {
+    do {
+        await loadProfessorStandings();
+    } while (loadedStandingsRevision !== standingsRevision);
+}
+
+async function loadProfessorStandings({ force = false } = {}) {
+    const revision = standingsRevision;
+    if (standingsRequest?.revision === revision) return standingsRequest.promise;
+    if (!force && loadedStandingsRevision === revision) return;
 
     const status = document.getElementById('standingRefreshStatus');
-    try {
-        const data = await API.get('/professor/standings');
+    if (loadedStandingsRevision < 0) status.textContent = 'Loading standings…';
+    const promise = API.get('/professor/standings').then(data => {
+        if (revision !== standingsRevision) return;
         if (!Array.isArray(data.courses)) throw new Error('Invalid standings response.');
 
         standingCourses = data.courses;
         standingGradeScale = data.gradeScalePairs || data.gradeScale || standingGradeScale;
+        loadedStandingsRevision = revision;
         updateCourseOptions();
         renderClassStanding();
         emitCohortContext();
@@ -630,30 +701,48 @@ async function refreshStandings() {
         if (dialog.open) showStandingDetails(Number(dialog.dataset.enrollmentId));
 
         status.textContent = `Last updated: ${new Date(data.updatedAt).toLocaleTimeString()}`;
-    } catch (error) {
-        if (error.status === 401) {
-            window.location.replace('index.html');
-            return;
-        }
-        status.textContent = 'Could not refresh. Showing previous data; retrying automatically.';
+    }).catch(error => {
+        if (revision !== standingsRevision) return;
+        if (error.status === 401) window.location.replace('index.html');
+        status.textContent = loadedStandingsRevision < 0
+            ? 'Could not load standings. Retrying automatically.'
+            : 'Could not refresh. Showing previous data; retrying automatically.';
+        throw error;
+    });
+    standingsRequest = { revision, promise };
+    try {
+        await promise;
     } finally {
-        refreshingStandings = false;
+        if (standingsRequest?.promise === promise) standingsRequest = undefined;
+    }
+}
+
+async function refreshStandings() {
+    if (!professorDashboardReady || document.hidden || activeProfessorTab !== 'standing') return;
+    try {
+        await loadProfessorStandings({ force: true });
+        if (loadedStandingsRevision !== standingsRevision && activeProfessorTab === 'standing' && !document.hidden) {
+            await loadProfessorStandings();
+        }
+    } catch {
+        // The standings status shows the error and the next visible refresh retries.
     }
 }
 
 window.getStandingCourses = () => standingCourses;
+window.ensureProfessorStandings = ensureProfessorStandings;
 
 window.refreshProfessorDataAfterImport = async () => {
-    await loadProfessorCourses();
-    updateCourseOptions();
-    renderClassStanding();
-    renderTemplatesList();
-    emitCohortContext();
-
-    if (!editingTemplateId || !initialTemplate) return;
+    invalidateStandings();
     const editingId = editingTemplateId;
+    const revision = editorRevision;
+    const refreshLocks = editingId && initialTemplate ? refreshTemplateLocks(editingId, revision) : null;
+    await Promise.all([ensureProfessorStandings(), refreshLocks]);
+};
+
+async function refreshTemplateLocks(editingId, revision) {
     const detail = await API.get('/templates/' + editingId);
-    if (editingId !== editingTemplateId) return;
+    if (revision !== editorRevision) return;
     for (const section of document.querySelectorAll('.period-components')) {
         const period = section.dataset.period;
         for (const row of section.querySelectorAll('.component-row')) {
@@ -667,7 +756,7 @@ window.refreshProfessorDataAfterImport = async () => {
     }
     initialTemplate = detail.template;
     initialLockedComponents = detail.lockedComponents || {};
-};
+}
 
 function selectedCourses() {
     const selectedId = document.getElementById('courseFilter').value;
