@@ -121,8 +121,10 @@ function renderCourse(data) {
             }
 
             const entriesHtml = rows.map((entry, index) => `
-                <div class="score-entry grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_7rem_7rem_4rem] gap-3 items-end">
-                    <label class="col-span-2 sm:col-span-1 text-xs font-semibold text-stone-600">Entry name
+                <div class="score-entry flex items-start gap-3">
+                    <button type="button" class="remove-row mt-6 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-rose-200 bg-rose-50 text-sm font-bold text-rose-700 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 disabled:cursor-not-allowed disabled:opacity-40" title="Remove entry" aria-label="Remove Entry ${index + 1}">×</button>
+                    <div class="score-fields grid min-w-0 flex-1 grid-cols-2 gap-3 items-end sm:grid-cols-[minmax(0,1fr)_7rem_7rem_auto]">
+                    <label class="col-span-2 text-xs font-semibold text-stone-600 sm:col-span-1">Entry name
                         <input type="text" name="entries[${escapeScoreText(componentId)}][${index}][assessment_title]" maxlength="100" value="${escapeScoreText(entry.assessment_title)}" placeholder="Entry ${index + 1}"
                             class="entry-title mt-1 block w-full px-3 py-2.5 rounded-xl border border-stone-300 text-xs text-slate-800 outline-none focus:border-maroon-800">
                     </label>
@@ -134,7 +136,8 @@ function renderCourse(data) {
                         <input type="number" name="entries[${escapeScoreText(componentId)}][${index}][total_items]" min="1" max="2147483647" step="1" value="${escapeScoreText(entry.total_items)}" placeholder="100"
                             class="entry-max mt-1 block w-full px-3 py-2.5 rounded-xl border border-stone-300 text-xs text-slate-800 outline-none focus:border-maroon-800">
                     </label>
-                    <button type="button" title="Clear score and max score" class="remove-entry text-xs font-semibold text-rose-600 hover:underline py-2.5 sm:text-right">Remove</button>
+                    <button type="button" title="Clear score and max score" class="remove-entry col-span-2 justify-self-start text-xs font-semibold text-rose-700 hover:underline py-2.5 sm:col-span-1 sm:justify-self-end">Clear</button>
+                    </div>
                 </div>`).join('');
 
             section.innerHTML = `
@@ -149,6 +152,7 @@ function renderCourse(data) {
                 </div>
             `;
             container.appendChild(section);
+            updateRemoveRowButtons(section);
         });
     });
 
@@ -188,6 +192,7 @@ function initScoreForm() {
     scoreForm.addEventListener('click', event => {
         const add = event.target.closest('.add-entry');
         const remove = event.target.closest('.remove-entry');
+        const removeRow = event.target.closest('.remove-row');
         if (add) {
             const component = add.closest('.score-component');
             const index = Number(component.dataset.nextIndex);
@@ -197,7 +202,14 @@ function initScoreForm() {
                 input.name = `entries[${component.dataset.componentId}][${index}][${input.dataset.field}]`;
             });
             row.querySelector('.entry-title').value = `Entry ${index + 1}`;
+            row.querySelector('.remove-row').setAttribute('aria-label', `Remove Entry ${index + 1}`);
             component.querySelector('.score-entries').appendChild(row);
+            updateRemoveRowButtons(component);
+            markScoresChanged();
+        } else if (removeRow) {
+            const component = removeRow.closest('.score-component');
+            removeRow.closest('.score-entry').remove();
+            updateRemoveRowButtons(component);
             markScoresChanged();
         } else if (remove) {
             const row = remove.closest('.score-entry');
@@ -219,6 +231,19 @@ function initScoreForm() {
         updateScorePreview();
     });
     document.getElementById('predictorMax').addEventListener('input', updateScorePreview);
+}
+
+function updateRemoveRowButtons(component) {
+    const rows = component.querySelectorAll('.score-entry');
+    const onlyRow = rows.length === 1;
+    rows.forEach((row, index) => {
+        const button = row.querySelector('.remove-row');
+        button.disabled = onlyRow;
+        button.title = onlyRow ? 'At least one entry row is required.' : 'Remove this entry.';
+        button.setAttribute('aria-label', onlyRow
+            ? 'Cannot remove the only entry row'
+            : `Remove Entry ${index + 1}`);
+    });
 }
 
 function warnUnsavedScores(event) {
