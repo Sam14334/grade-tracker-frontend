@@ -53,7 +53,7 @@ function isProfessorManaged(component) {
 }
 
 function renderCourse(data) {
-    document.title = `${data.course.code} Scores - Grade Tracker`;
+    document.title = `${data.course.code} Scores | GradeSeer`;
     document.getElementById('courseCodeTitle').textContent = data.course.code;
     document.getElementById('courseSubtitle').innerHTML = `${escapeScoreText(data.course.title)} &middot; ${Number(data.course.units).toFixed(1)} units`;
     isTermArchived = data.course.isTermArchived === true;
