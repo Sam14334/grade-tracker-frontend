@@ -3,28 +3,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Academic Grade Tracker - Interactive Dashboard</title>
-    <link rel="stylesheet" href="css/tailwind-app.css?v=20261205-4">
-    <link rel="stylesheet" href="css/diagnostics.css?v=20261204-3">
+    <title>Student Dashboard | GradeSeer</title>
+    <link rel="stylesheet" href="css/tailwind-app.css?v=20261204-3">
+    <link rel="stylesheet" href="css/diagnostics.css?v=20261206-1">
     <link rel="stylesheet" href="css/semester-archive.css">
     <link rel="stylesheet" href="css/scholarship-risk.css?v=20261204-1">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
-    <link rel="stylesheet" href="css/app.css?v=20261205-1">
-    <link rel="stylesheet" href="css/sidebar.css?v=20261205-3">
+    <link rel="stylesheet" href="css/app.css?v=20261206-1">
+    <link rel="stylesheet" href="css/sidebar.css?v=20261205-1">
     <link rel="stylesheet" href="css/dashboard-typography.css?v=20261204-1">
     <link rel="stylesheet" href="css/dashboard-surfaces.css?v=20261205-6">
     <script defer src="js/sidebar.js?v=20261205-1"></script>
 </head>
 <body class="bg-[#f8f6f2] text-slate-800 font-sans min-h-screen flex flex-col antialiased">
 
-    <header class="bg-maroon-900 text-white h-14 sticky top-0 z-40 shadow-md flex items-center justify-between px-3 sm:px-6 no-print">
+    <header class="bg-maroon-900 text-white h-14 sticky top-0 z-40 shadow-md flex items-center justify-between px-6">
         <div class="flex items-center space-x-3">
             <div class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center font-bold text-xs border border-white/20">
                 <i class="fa-solid fa-graduation-cap"></i>
             </div>
-            <span class="font-extrabold text-base tracking-wide">Academic Grade Tracker</span>
+            <span class="font-extrabold text-base tracking-wide">GradeSeer</span>
         </div>
 
         <div class="flex items-center space-x-2 sm:space-x-6 text-sm">
@@ -46,7 +46,7 @@
     </header>
 
     <div class="flex flex-1 w-full">
-        <aside id="app-sidebar" class="app-sidebar app-sidebar--student border-r p-4 shrink-0 flex flex-col justify-between hidden md:flex no-print">
+        <aside id="app-sidebar" class="app-sidebar app-sidebar--student border-r p-4 shrink-0 flex flex-col justify-between hidden md:flex">
             <div class="space-y-1">
                 <button onclick="switchTab('dashboard')" id="nav-dashboard" aria-current="location" class="w-full text-left px-4 py-3 rounded-xl font-medium text-xs flex items-center space-x-3 transition cursor-pointer">
                     <i class="fa-solid fa-table-cells-large" aria-hidden="true"></i>
@@ -75,7 +75,7 @@
         </aside>
         <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-7 space-y-6">
 
-            <nav class="dashboard-mobile-nav flex flex-wrap gap-2 md:hidden no-print" aria-label="Student navigation">
+            <nav class="flex flex-wrap gap-2 md:hidden" aria-label="Student navigation">
                 <button type="button" id="mobile-dashboard" onclick="switchTab('dashboard')" class="flex-1 rounded-xl bg-maroon-900 text-white px-3 py-2 text-xs font-bold">Dashboard</button>
                 <button type="button" id="mobile-grades" onclick="switchTab('grades')" class="flex-1 rounded-xl bg-stone-200 text-stone-700 px-3 py-2 text-xs font-bold">Grade Entry</button>
                 <button type="button" id="mobile-templates" onclick="switchTab('templates')" class="flex-1 rounded-xl bg-stone-200 text-stone-700 px-3 py-2 text-xs font-bold">Professor Templates</button>
@@ -86,9 +86,6 @@
                 <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Welcome, <span id="welcomeName"></span>!</h2>
                 <div class="text-right">
                     <span id="currentDate" class="text-xs sm:text-sm font-semibold text-stone-500"></span>
-                    <button onclick="window.print()" class="block text-[11px] text-maroon-800 font-bold hover:underline no-print">
-                        <i class="fa-solid fa-print mr-1"></i>Export Target PDF
-                    </button>
                 </div>
             </div>
 
@@ -104,7 +101,7 @@
                             <span class="font-black text-emerald-700 text-xs" id="bannerTargetBadge">No GWA target set</span>
                         </div>
                         <p id="ruleDiagnosticText">Enter grades for your enrolled courses to calculate your GWA.</p>
-                        <form id="gwaGoalForm" class="no-print flex flex-wrap items-center gap-2 pt-2">
+                        <form id="gwaGoalForm" class="flex flex-wrap items-center gap-2 pt-2">
                             <label for="thresholdSettingInput" class="font-semibold">Your GWA target</label>
                             <input id="thresholdSettingInput" type="number" min="1" max="5" step="0.01" required placeholder="Enter target" class="w-28 px-2 py-1.5 rounded-lg border border-stone-300 text-slate-800">
                             <button type="submit" class="px-3 py-1.5 rounded-lg bg-maroon-900 text-white font-bold">Save target</button>
@@ -113,7 +110,7 @@
                     </div>
                 </div>
 
-                <div role="region" aria-labelledby="studentAnalyticsTitle" class="dashboard-card bg-white p-5 sm:p-6 rounded-3xl border border-stone-200 shadow-sm space-y-5 print-card">
+                <div role="region" aria-labelledby="studentAnalyticsTitle" class="bg-white p-5 sm:p-6 rounded-3xl border border-stone-200 shadow-sm space-y-5">
                     <div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
                         <div>
                             <h3 id="studentAnalyticsTitle" class="font-bold text-slate-800 text-base">
@@ -160,7 +157,7 @@
                     <div id="student_trend_chart" class="w-full min-h-[18rem]" role="img" aria-label="Chart comparing current subject grades with targets"></div>
                 </div>
 
-                <details class="rba-panel rba-disclosure print-card" aria-labelledby="studentDiagnosticsTitle">
+                <details class="rba-panel rba-disclosure" aria-labelledby="studentDiagnosticsTitle">
                     <summary class="rba-disclosure-toggle">
                         <h3 id="studentDiagnosticsTitle">
                             Analysis
@@ -225,6 +222,9 @@
             <div id="tab-content-templates" class="hidden space-y-6">
                 <div class="dashboard-card bg-white p-6 rounded-3xl border border-stone-200 shadow-sm space-y-4">
                     <h3 class="font-bold text-slate-800 text-lg">Inherit & Sync Class Grading Code</h3>
+                    <p class="text-xs text-stone-500 leading-relaxed">
+                        Enter the class code from your instructor to add the course and its grading weights to GradeSeer.
+                    </p>
 
                     <form id="enrollForm" class="flex gap-3 max-w-md">
                         <input type="text" id="templateCodeInput" placeholder="Enter your professor's class code" required class="w-full px-4 py-2.5 rounded-xl border border-stone-300 text-xs font-bold uppercase outline-none focus:border-maroon-800">
@@ -375,7 +375,7 @@
     <script src="js/api.js"></script>
     <script src="js/protected-page.js"></script>
     <script src="js/archive/semester-archive.js?v=20261204-11"></script>
-    <script src="js/student-dashboard.js?v=20261205-16"></script>
+    <script src="js/student-dashboard.js?v=20261206-1"></script>
     <script type="module" src="js/rba/student-dashboard.js?v=20261204-3"></script>
 </body>
 </html>

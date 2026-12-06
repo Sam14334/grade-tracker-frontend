@@ -216,12 +216,16 @@ function initializeScholarshipRiskAlert(userId) {
     }
 
     if (!dontShowAgain && !alreadyShownThisSession) {
-        try {
-            sessionStorage.setItem(scholarshipRiskSessionKey, 'true');
-        } catch (error) {
-            console.warn('Could not save the scholarship alert session state.', error);
-        }
-        window.setTimeout(openDialog, 250);
+        window.setTimeout(() => {
+            if (!dashboardData?.courses.length) return;
+
+            try {
+                sessionStorage.setItem(scholarshipRiskSessionKey, 'true');
+            } catch (error) {
+                console.warn('Could not save the scholarship alert session state.', error);
+            }
+            openDialog();
+        }, 250);
     }
 }
 
