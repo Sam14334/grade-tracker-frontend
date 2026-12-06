@@ -1,5 +1,21 @@
 .student-grade-table tbody tr {
-  transition: background-color .15s ease;
+  transition: background-color .15s ease, box-shadow .15s ease;
+}
+
+.student-grade-table tbody tr:hover,
+.student-grade-table tbody tr:focus-within {
+  background-color: #f8e7eb;
+}
+
+.student-grade-table tbody tr.cursor-pointer:hover,
+.student-grade-table tbody tr.cursor-pointer:focus-within {
+  box-shadow: inset 3px 0 #6b0820;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-grade-table tbody tr {
+    transition: none;
+  }
 }
 
 .student-chart-dialog {

@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://grade-tracker-backend-5kt3.onrender.com/api/$1"
+      "destination": "https://grade-tracker-backend-staging.onrender.com/api/$1"
     }
   ]
 }

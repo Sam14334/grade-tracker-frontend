@@ -145,6 +145,10 @@ function showProfessorAlert(message, type = 'error') {
         : 'bg-emerald-50 border border-emerald-200 text-emerald-800 p-4 rounded-2xl text-sm';
     alert.textContent = message;
     container.appendChild(alert);
+
+    if (type === 'success') {
+        window.setTimeout(() => alert.remove(), 5000);
+    }
 }
 
 function showProfessorFlash() {
@@ -293,7 +297,7 @@ function renderTemplateForm(template, lockedComponents) {
     const note = document.getElementById('editingTemplateNote');
     const cancelLink = document.getElementById('cancelEditingLink');
     if (template) {
-        note.textContent = `Editing ${template.code}. Changes apply to all enrolled students. Existing scores stay attached; components with saved scores cannot be removed.`;
+        note.textContent = `Changes apply to all enrolled students. Existing scores stay attached; scored components cannot be removed.`;
         note.classList.remove('hidden');
         cancelLink.classList.remove('hidden');
     } else {
@@ -522,23 +526,20 @@ function renderTemplatesList() {
     enrolledTemplates.forEach(tpl => {
         const card = document.createElement('div');
         const enrollmentCount = tpl.enrollmentCount ?? 0;
-        card.className = 'rounded-lg border border-stone-200 bg-white p-3 shadow-sm';
+        card.className = 'rounded-lg border border-stone-200 bg-white px-2.5 py-2 shadow-sm';
 
         card.innerHTML = `
             <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                    <p class="truncate text-[9px] font-extrabold text-slate-800">${escapeHtml(tpl.code)} · ${escapeHtml(tpl.title)}</p>
-                    <p class="mt-1 text-[8px] text-stone-500">${Number(tpl.units).toFixed(1)} units · ${enrollmentCount} enrolled</p>
-                </div>
+                <p class="min-w-0 truncate text-[9px] font-extrabold text-slate-800">${escapeHtml(tpl.code)} · ${escapeHtml(tpl.title)}</p>
                 <div class="flex shrink-0 items-center gap-1">
                     <button type="button" onclick="selectTemplateCode(${Number(tpl.id)})" class="rounded-md border border-stone-200 px-2 py-1 text-[7px] font-bold text-stone-600 hover:bg-stone-50">View Code</button>
                     <a href="professor_dashboard.html?edit=${Number(tpl.id)}#templates" data-template-id="${Number(tpl.id)}" class="rounded-md bg-maroon-50 px-2 py-1 text-[7px] font-bold text-maroon-900 hover:bg-maroon-100">Edit</a>
                     <button type="button" onclick="removeTemplate(${Number(tpl.id)})" aria-label="Delete ${escapeHtml(tpl.code)} template" class="flex h-6 w-6 items-center justify-center rounded-md text-stone-400 hover:bg-rose-50 hover:text-rose-600"><i class="fa-solid fa-trash-can"></i></button>
                 </div>
             </div>
-            <div class="mt-2 flex items-center justify-between border-t border-stone-100 pt-2">
-                <span class="text-[7px] font-bold uppercase tracking-wide text-stone-400">Class code</span>
-                <span class="font-mono text-[8px] font-extrabold tracking-wider text-maroon-900">${escapeHtml(tpl.classCode)}</span>
+            <div class="mt-1 flex items-center justify-between gap-2">
+                <span class="min-w-0 truncate text-[8px] text-stone-500">${Number(tpl.units).toFixed(1)} units · ${enrollmentCount} enrolled</span>
+                <span title="Class code: ${escapeHtml(tpl.classCode)}" class="max-w-[55%] shrink-0 truncate font-mono text-[8px] font-extrabold tracking-wider text-maroon-900">${escapeHtml(tpl.classCode)}</span>
             </div>
         `;
         container.appendChild(card);
@@ -858,7 +859,7 @@ function renderDistribution(rows, average) {
         const height = counts[index] ? counts[index] / maxCount * plotHeight * 0.72 : 0;
         const x = left + index * binWidth + binWidth * 0.1;
         const y = baseline - height;
-        const fill = index < 3 ? '#f5e3e7' : index < 6 ? '#dff3e8' : '#fff0c7';
+        const fill = index < 3 ? '#f2bdc7' : index < 6 ? '#b9e8c9' : '#f4d98f';
         return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(binWidth * 0.8).toFixed(1)}" height="${height.toFixed(1)}" rx="4" fill="${fill}"/>
             ${counts[index] ? `<text x="${(x + binWidth * 0.4).toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" fill="#78716c" font-size="11">${counts[index]}</text>` : ''}
             <text x="${(left + index * binWidth + binWidth / 2).toFixed(1)}" y="205" text-anchor="middle" fill="#57534e" font-size="10">${bin.label}</text>`;
