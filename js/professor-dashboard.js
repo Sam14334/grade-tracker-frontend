@@ -141,14 +141,12 @@ function showProfessorAlert(message, type = 'error') {
     const alert = document.createElement('p');
     alert.setAttribute('role', type === 'error' ? 'alert' : 'status');
     alert.className = type === 'error'
-        ? 'bg-rose-50 border border-rose-200 text-rose-800 p-4 rounded-2xl text-sm'
-        : 'bg-emerald-50 border border-emerald-200 text-emerald-800 p-4 rounded-2xl text-sm';
+        ? 'w-fit max-w-full bg-rose-50 border border-rose-200 text-rose-800 p-4 rounded-2xl text-sm shadow-lg'
+        : 'w-fit max-w-full bg-emerald-50 border border-emerald-200 text-emerald-800 p-4 rounded-2xl text-sm shadow-lg';
     alert.textContent = message;
     container.appendChild(alert);
 
-    if (type === 'success') {
-        window.setTimeout(() => alert.remove(), 5000);
-    }
+    window.setTimeout(() => alert.remove(), 5000);
 }
 
 function showProfessorFlash() {

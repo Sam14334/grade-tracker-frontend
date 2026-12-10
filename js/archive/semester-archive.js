@@ -9,10 +9,44 @@ function initializeSemesterArchive(role, onChange) {
     const archiveNameInput = document.getElementById('archive-term-name');
     const archiveError = document.getElementById('archive-term-error');
     const archiveSubmit = document.getElementById('archive-term-submit');
+    const restoreConfirmationDialog = document.getElementById('archive-confirm-dialog');
+    const restoreConfirmationMessage = document.getElementById('archive-confirm-message');
+    const restoreConfirmationSubmit = restoreConfirmationDialog.querySelector('[data-accept-archive-confirmation]');
     const isStudent = role === 'student';
     let archiveLoaded = false;
     let archiveRequest;
     let professorHolds = '';
+    let resolveRestoreConfirmation;
+
+    function confirmRestore(message, partialRestore) {
+        restoreConfirmationMessage.textContent = message;
+        restoreConfirmationSubmit.textContent = partialRestore ? 'Restore Available Courses' : 'Restore Term';
+        restoreConfirmationDialog.showModal();
+        restoreConfirmationDialog.querySelector('[data-cancel-archive-confirmation]').focus();
+        return new Promise(resolve => {
+            resolveRestoreConfirmation = resolve;
+        });
+    }
+
+    function finishRestoreConfirmation(confirmed) {
+        if (!restoreConfirmationDialog.open) return;
+        restoreConfirmationDialog.close();
+        const resolve = resolveRestoreConfirmation;
+        resolveRestoreConfirmation = undefined;
+        resolve?.(confirmed);
+    }
+
+    restoreConfirmationDialog.addEventListener('close', () => {
+        const resolve = resolveRestoreConfirmation;
+        resolveRestoreConfirmation = undefined;
+        resolve?.(false);
+    });
+    restoreConfirmationDialog.querySelector('[data-cancel-archive-confirmation]')
+        .addEventListener('click', () => finishRestoreConfirmation(false));
+    restoreConfirmationSubmit.addEventListener('click', () => finishRestoreConfirmation(true));
+    restoreConfirmationDialog.addEventListener('click', event => {
+        if (event.target === restoreConfirmationDialog) finishRestoreConfirmation(false);
+    });
 
     function show() {
         if (archiveRequest || (archiveLoaded && !isStudent)) return;
@@ -230,11 +264,12 @@ function initializeSemesterArchive(role, onChange) {
 
     async function archiveActiveTerm(event) {
         event.preventDefault();
-        if (archiveSubmit.disabled || !archiveForm.reportValidity()) return;
+        if (archiveSubmit.disabled) return;
 
         const semesterName = archiveNameInput.value.trim();
         if (!semesterName) {
             archiveError.textContent = 'Enter a term name.';
+            archiveNameInput.focus();
             return;
         }
 
@@ -270,7 +305,7 @@ function initializeSemesterArchive(role, onChange) {
         const confirmation = unavailable > 0
             ? `Restore available courses from “${semester.name}”? ${unavailable} ${unavailable === 1 ? 'course' : 'courses'} will stay archived.`
             : `Restore “${semester.name}” to your active ${isStudent ? 'courses' : 'classes'}?`;
-        if (!window.confirm(confirmation)) return;
+        if (!await confirmRestore(confirmation, unavailable > 0)) return;
 
         button.disabled = true;
         sessionStatus.textContent = 'Restoring term…';

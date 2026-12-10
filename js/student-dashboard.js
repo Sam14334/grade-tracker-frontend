@@ -115,6 +115,7 @@ function initStudentDashboard(data) {
 
     document.getElementById('enrollForm').addEventListener('submit', submitEnrollment);
     document.getElementById('logoutBtn').addEventListener('click', logoutStudent);
+    initializeAddCourseDialog();
     initStudentChartDialog();
 
     renderEnrolledTemplates();
@@ -216,12 +217,16 @@ function initializeScholarshipRiskAlert(userId) {
     }
 
     if (!dontShowAgain && !alreadyShownThisSession) {
-        try {
-            sessionStorage.setItem(scholarshipRiskSessionKey, 'true');
-        } catch (error) {
-            console.warn('Could not save the scholarship alert session state.', error);
-        }
-        window.setTimeout(openDialog, 250);
+        window.setTimeout(() => {
+            if (!dashboardData?.courses.length) return;
+
+            try {
+                sessionStorage.setItem(scholarshipRiskSessionKey, 'true');
+            } catch (error) {
+                console.warn('Could not save the scholarship alert session state.', error);
+            }
+            openDialog();
+        }, 250);
     }
 }
 
@@ -337,11 +342,9 @@ function showStudentAlert(message, type = 'error') {
         ? 'bg-rose-50 border border-rose-200 text-rose-800 p-4 rounded-2xl text-sm'
         : 'bg-emerald-50 border border-emerald-200 text-emerald-800 p-4 rounded-2xl text-sm';
     alert.textContent = message;
-    container.appendChild(alert);
+    container.replaceChildren(alert);
 
-    if (type === 'success') {
-        window.setTimeout(() => alert.remove(), 5000);
-    }
+    window.setTimeout(() => alert.remove(), 5000);
 }
 
 function renderEnrolledTemplates() {
@@ -949,24 +952,60 @@ function renderStudentCourseStatusSummary() {
     statusSummary.hidden = items.length === 0;
 }
 
-window.addSubjectRow = function () {
-    const subjCode = prompt("Enter Course Code:")?.trim();
-    if (!subjCode) return;
-    const title = prompt("Enter Course Title:")?.trim();
-    if (!title) return;
-    const unitsInput = prompt("Enter Unit Value:");
-    if (unitsInput === null) return;
-    const units = Number(unitsInput);
-    if (!Number.isFinite(units) || units <= 0 || units > 99.9 || Math.round(units * 10) / 10 !== units) {
-        alert('Enter a positive unit value up to 99.9, with at most one decimal place.');
-        return;
-    }
+function initializeAddCourseDialog() {
+    const dialog = document.getElementById('add-course-dialog');
+    const form = document.getElementById('add-course-form');
+    const codeInput = document.getElementById('add-course-code');
+    const titleInput = document.getElementById('add-course-title');
+    const unitsInput = document.getElementById('add-course-units');
+    const error = document.getElementById('add-course-error');
 
-    studentGradesData.push({
-        id: Date.now(), subject: subjCode.toUpperCase(), title, grade: null,
-        gradeStatus: 'Not entered', target: window.studentDashboardData.targetGrades[0], units
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        error.textContent = '';
+
+        const code = codeInput.value.trim();
+        if (!code) {
+            error.textContent = 'Enter a course code.';
+            codeInput.focus();
+            return;
+        }
+
+        const title = titleInput.value.trim();
+        if (!title) {
+            error.textContent = 'Enter a course title.';
+            titleInput.focus();
+            return;
+        }
+
+        const units = Number(unitsInput.value.trim());
+        if (!Number.isFinite(units) || units <= 0 || units > 99.9 || Math.round(units * 10) / 10 !== units) {
+            error.textContent = 'Enter a positive unit value up to 99.9, with at most one decimal place.';
+            unitsInput.focus();
+            return;
+        }
+
+        studentGradesData.push({
+            id: Date.now(), subject: code.toUpperCase(), title, grade: null,
+            gradeStatus: 'Not entered', target: window.studentDashboardData.targetGrades[0], units
+        });
+        form.reset();
+        dialog.close();
+        recalculateGradesAndStats(false);
     });
-    recalculateGradesAndStats(false);
+
+    document.getElementById('cancel-add-course').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', event => {
+        if (event.target === dialog) dialog.close();
+    });
+}
+
+window.addSubjectRow = function () {
+    const dialog = document.getElementById('add-course-dialog');
+    document.getElementById('add-course-form').reset();
+    document.getElementById('add-course-error').textContent = '';
+    dialog.showModal();
+    document.getElementById('add-course-code').focus();
 };
 
 window.removeSubjectRow = async function (id) {

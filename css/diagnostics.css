@@ -100,17 +100,6 @@
     padding-top: .9rem;
 }
 
-@media print {
-    .rba-disclosure.print-card::details-content {
-        content-visibility: visible;
-    }
-
-    .rba-disclosure-toggle::after,
-    .rba-finding-count {
-        display: none;
-    }
-}
-
 .rba-report {
     color: var(--rba-ink);
     display: grid;

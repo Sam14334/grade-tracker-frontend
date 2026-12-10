@@ -3,19 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Course Scores - Grade Tracker</title>
-    <link rel="stylesheet" href="css/tailwind-app.css?v=20261204-2">
-    <link rel="stylesheet" href="css/diagnostics.css">
+    <title>Course Scores | GradeSeer</title>
+    <link rel="stylesheet" href="css/tailwind-app.css?v=20261206-7">
+    <link rel="stylesheet" href="css/diagnostics.css?v=20261206-1">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body class="bg-[#f8f6f2] text-slate-800 font-sans min-h-screen antialiased">
     <header class="bg-maroon-900 text-white h-14 flex items-center justify-between px-4 sm:px-6 shadow-sm">
-        <a href="student_dashboard.html" class="font-extrabold text-sm sm:text-base tracking-wide">Academic Grade Tracker</a>
+        <a href="student_dashboard.html" class="font-extrabold text-sm sm:text-base tracking-wide">GradeSeer</a>
         <button type="button" id="logoutBtn" class="text-xs font-semibold text-maroon-200 hover:text-white">Logout</button>
     </header>
     <main class="max-w-4xl mx-auto px-4 py-6 sm:p-8 space-y-6">
-        <a href="student_dashboard.html#grades" class="inline-flex text-xs font-bold text-maroon-800 hover:underline">&larr; Back to Calculator</a>
+        <button type="button" onclick="window.location.href='student_dashboard.html#grades'" class="inline-flex items-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-bold text-maroon-900 shadow-sm transition hover:border-maroon-800 hover:bg-maroon-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-maroon-700">
+            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+            Back to Calculator
+        </button>
         <div>
             <p class="text-xs font-semibold text-stone-500 mb-1">Grade Entry & Calculator</p>
             <h1 id="courseCodeTitle" class="text-2xl sm:text-3xl font-extrabold text-slate-900"></h1>
@@ -90,8 +93,10 @@
     </main>
 
     <template id="scoreEntryTemplate">
-        <div class="score-entry grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_7rem_7rem_4rem] gap-3 items-end">
-            <label class="col-span-2 sm:col-span-1 text-xs font-semibold text-stone-600">Entry name
+        <div class="score-entry flex items-start gap-3">
+            <button type="button" class="remove-row mt-6 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-rose-200 bg-rose-50 text-sm font-bold text-rose-700 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 disabled:cursor-not-allowed disabled:opacity-40" title="Remove entry" aria-label="Remove entry">×</button>
+            <div class="score-fields grid min-w-0 flex-1 grid-cols-2 gap-3 items-end sm:grid-cols-[minmax(0,1fr)_7rem_7rem_auto]">
+            <label class="col-span-2 text-xs font-semibold text-stone-600 sm:col-span-1">Entry name
                 <input type="text" data-field="assessment_title" maxlength="100" class="entry-title mt-1 block w-full px-3 py-2.5 rounded-xl border border-stone-300 text-xs outline-none focus:border-maroon-800">
             </label>
             <label class="text-xs font-semibold text-stone-600">Score
@@ -100,14 +105,15 @@
             <label class="text-xs font-semibold text-stone-600">Max score
                 <input type="number" data-field="total_items" min="1" max="2147483647" step="1" placeholder="100" class="entry-max mt-1 block w-full px-3 py-2.5 rounded-xl border border-stone-300 text-xs outline-none focus:border-maroon-800">
             </label>
-            <button type="button" title="Clear score and max score" class="remove-entry text-xs font-semibold text-rose-600 hover:underline py-2.5 sm:text-right">Remove</button>
+            <button type="button" title="Clear score and max score" class="remove-entry col-span-2 justify-self-start text-xs font-semibold text-rose-700 hover:underline py-2.5 sm:col-span-1 sm:justify-self-end">Clear</button>
+            </div>
         </div>
     </template>
 
     <script src="js/config.js"></script>
     <script src="js/api.js"></script>
     <script src="js/protected-page.js"></script>
-    <script src="js/course-scores.js?v=20261205-2"></script>
+    <script src="js/course-scores.js?v=20261206-3"></script>
     <script type="module" src="js/rba/course-scores.js?v=20261121-1"></script>
 </body>
 </html>
