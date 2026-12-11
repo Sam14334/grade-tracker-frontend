@@ -1,10 +1,88 @@
-.archive-student-tables {
+.archive-student-tables,
+.archive-grade-breakdown {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
     align-items: start;
     gap: .75rem;
     margin-top: .75rem;
     overflow-wrap: anywhere;
+}
+
+.archive-grade-component {
+    border: 1px solid #e8e1d8;
+    border-radius: .5rem;
+    background: #fff;
+    overflow-wrap: anywhere;
+}
+
+.archive-grade-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(3rem, 22%);
+    align-items: center;
+    gap: .2rem .55rem;
+    padding: .4rem .6rem;
+}
+
+.archive-grade-toggle {
+    cursor: pointer;
+    list-style: none;
+    border-radius: .5rem;
+}
+
+.archive-grade-toggle::-webkit-details-marker {
+    display: none;
+}
+
+.archive-grade-toggle:hover {
+    background: #faf5f6;
+}
+
+.archive-grade-toggle:focus-visible {
+    outline: 2px solid #69172b;
+    outline-offset: -2px;
+}
+
+.archive-grade-toggle strong::after {
+    content: '';
+    display: inline-block;
+    width: .35rem;
+    height: .35rem;
+    border: solid #69172b;
+    border-width: 0 1px 1px 0;
+    margin-inline-start: .45rem;
+    vertical-align: .12em;
+    transform: rotate(-45deg);
+}
+
+.archive-grade-component details[open] > summary strong::after {
+    transform: rotate(45deg);
+}
+
+.archive-grade-assessments {
+    padding: 0 .6rem .45rem 1rem;
+}
+
+.archive-grade-percent {
+    color: #69172b;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.archive-grade-row .rba-meter {
+    --rba-accent: #69172b;
+    --rba-tone-border: #eed9df;
+    height: .32rem;
+    margin-top: 0;
+}
+
+@media (max-width: 480px) {
+    .archive-grade-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .archive-grade-row .rba-meter {
+        grid-column: 1 / -1;
+    }
 }
 
 @media (prefers-reduced-motion: no-preference) {
