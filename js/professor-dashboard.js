@@ -935,20 +935,28 @@ function renderDistribution(rows, average) {
     const plotHeight = baseline - top;
     const binWidth = plotWidth / bins.length;
     const maxCount = Math.max(1, ...counts);
-    const averageX = average === null ? null : left + (Math.max(0, Math.min(100, average)) / 100) * plotWidth;
+    // The bars have equal visual widths even though the first score range is wider.
+    const scoreX = percentage => {
+        const score = Math.max(0, Math.min(100, percentage));
+        const index = bins.findIndex(bin => score < bin.max);
+        const { min, max } = bins[index];
+        return left + (index + (score - min) / (Math.min(max, 100) - min)) * binWidth;
+    };
+    const averageX = average === null ? null : scoreX(average);
     const variance = rows.length
         ? rows.reduce((total, row) => total + Math.pow(row.percentage - average, 2), 0) / rows.length
         : 0;
     const deviation = Math.sqrt(variance) || 1;
-    const curvePoints = rows.length
-        ? Array.from({ length: 101 }, (_, index) => {
-            const grade = index;
-            const x = left + (grade / 100) * plotWidth;
-            const normalized = Math.exp(-0.5 * Math.pow((grade - average) / deviation, 2));
-            const y = baseline - normalized * plotHeight * 0.88;
-            return `${x.toFixed(1)},${y.toFixed(1)}`;
-        }).join(' ')
-        : '';
+    const samplesPerBin = 16;
+    const curveScores = rows.length ? bins.flatMap(({ min, max }) =>
+        Array.from({ length: samplesPerBin }, (_, index) =>
+            min + (Math.min(max, 100) - min) * index / samplesPerBin)) : [];
+    if (rows.length) curveScores.push(average, 100);
+    const curvePoints = curveScores.sort((a, b) => a - b).map(score => {
+        const normalized = Math.exp(-0.5 * Math.pow((score - average) / deviation, 2));
+        const y = baseline - normalized * plotHeight * 0.88;
+        return `${scoreX(score).toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
     const bars = bins.map((bin, index) => {
         const height = counts[index] ? counts[index] / maxCount * plotHeight * 0.72 : 0;
         const x = left + index * binWidth + binWidth * 0.1;
