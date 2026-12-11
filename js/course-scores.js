@@ -83,7 +83,7 @@ function renderCourse(data) {
             const componentId = component.id;
             const entries = data.entries[componentId] || [];
             const rows = entries.length > 0
-                ? entries
+                ? entries.slice(0, component.is_exam ? 1 : entries.length)
                 : [{ assessment_title: 'Entry 1', raw_score: '', total_items: '' }];
 
             const section = document.createElement('section');
@@ -129,11 +129,11 @@ function renderCourse(data) {
                             class="entry-title mt-1 block w-full px-3 py-2.5 rounded-xl border border-stone-300 text-xs text-slate-800 outline-none focus:border-maroon-800">
                     </label>
                     <label class="text-xs font-semibold text-stone-600">Score
-                        <input type="number" name="entries[${escapeScoreText(componentId)}][${index}][raw_score]" min="0" max="9999999.99" step="0.01" value="${escapeScoreText(entry.raw_score)}" placeholder="0"
+                        <input type="number" name="entries[${escapeScoreText(componentId)}][${index}][raw_score]" min="0" max="500" step="1" value="${escapeScoreText(entry.raw_score)}" placeholder="0"
                             class="entry-score mt-1 block w-full px-3 py-2.5 rounded-xl border border-stone-300 text-xs text-slate-800 outline-none focus:border-maroon-800">
                     </label>
                     <label class="text-xs font-semibold text-stone-600">Max score
-                        <input type="number" name="entries[${escapeScoreText(componentId)}][${index}][total_items]" min="1" max="2147483647" step="1" value="${escapeScoreText(entry.total_items)}" placeholder="100"
+                        <input type="number" name="entries[${escapeScoreText(componentId)}][${index}][total_items]" min="1" max="500" step="1" value="${escapeScoreText(entry.total_items)}" placeholder="100"
                             class="entry-max mt-1 block w-full px-3 py-2.5 rounded-xl border border-stone-300 text-xs text-slate-800 outline-none focus:border-maroon-800">
                     </label>
                     <button type="button" title="Clear score and max score" class="remove-entry col-span-2 justify-self-start text-xs font-semibold text-rose-700 hover:underline py-2.5 sm:col-span-1 sm:justify-self-end">Clear</button>
@@ -147,7 +147,7 @@ function renderCourse(data) {
                 </div>
                 <div class="score-entries space-y-3">${entriesHtml}</div>
                 <div class="flex flex-wrap justify-between items-center gap-3 pt-1">
-                    <button type="button" class="add-entry text-xs font-bold text-maroon-800 hover:underline">+ Add Entry</button>
+                    <button type="button" class="add-entry text-xs font-bold text-maroon-800 hover:underline"${component.is_exam ? ' hidden' : ''}>+ Add Entry</button>
                     <p class="component-summary text-xs text-stone-500"></p>
                 </div>
             `;
@@ -188,7 +188,14 @@ function renderCourse(data) {
 function initScoreForm() {
     scoreForm = document.getElementById('courseScoresForm');
 
-    scoreForm.addEventListener('input', markScoresChanged);
+    scoreForm.addEventListener('input', event => {
+        markScoresChanged();
+        if (event.target.classList.contains('entry-score')) clampRawScore(event.target);
+        if (event.target.classList.contains('entry-max')) {
+            clampMaximumScore(event.target);
+            syncPredictorMaxFromExamInput(event.target);
+        }
+    });
     scoreForm.addEventListener('click', event => {
         const add = event.target.closest('.add-entry');
         const remove = event.target.closest('.remove-entry');
@@ -227,10 +234,54 @@ function initScoreForm() {
     });
 
     document.getElementById('predictorExam').addEventListener('change', () => {
-        document.getElementById('predictorMax').value = '';
+        syncPredictorMaxFromSelectedExam();
         updateScorePreview();
     });
-    document.getElementById('predictorMax').addEventListener('input', updateScorePreview);
+    document.getElementById('predictorMax').addEventListener('input', event => {
+        clampMaximumScore(event.target);
+        syncSelectedExamMaxFromPredictor();
+        updateScorePreview();
+    });
+}
+
+function clampMaximumScore(input) {
+    if (input.value === '') return;
+    const value = Number(input.value);
+    if (Number.isFinite(value) && value > 500) input.value = '500';
+}
+
+function clampRawScore(input) {
+    if (input.value === '') return;
+    const value = Number(input.value);
+    if (Number.isFinite(value) && value > 500) input.value = '500';
+    if (Number.isFinite(value) && !Number.isInteger(value)) input.value = String(Math.trunc(value));
+}
+
+function selectedExamSection() {
+    const id = document.getElementById('predictorExam').value;
+    return [...document.querySelectorAll('.score-component')]
+        .find(component => component.dataset.componentId === id && component.dataset.isExam === '1');
+}
+
+function syncPredictorMaxFromSelectedExam() {
+    const section = selectedExamSection();
+    const max = section?.querySelector('.entry-max');
+    if (max) document.getElementById('predictorMax').value = max.value;
+}
+
+function syncPredictorMaxFromExamInput(input) {
+    const section = input.closest('.score-component');
+    if (section?.dataset.isExam !== '1' ||
+        section.dataset.componentId !== document.getElementById('predictorExam').value) return;
+    document.getElementById('predictorMax').value = input.value;
+}
+
+function syncSelectedExamMaxFromPredictor() {
+    const section = selectedExamSection();
+    const max = section?.querySelector('.entry-max');
+    if (!max) return;
+    max.value = document.getElementById('predictorMax').value;
+    markScoresChanged();
 }
 
 function updateRemoveRowButtons(component) {
@@ -384,8 +435,10 @@ function updateScorePreview() {
             if (scoreBlank && maxBlank) return;
             if (scoreBlank) score.setCustomValidity('Enter a score, including 0 if nothing was earned.');
             if (maxBlank) max.setCustomValidity('Enter the maximum score.');
-            if (!scoreBlank && !/^\d{1,7}(?:\.\d{1,2})?$/.test(score.value)) score.setCustomValidity('Use a score with up to two decimal places.');
+            if (!scoreBlank && !/^\d{1,3}$/.test(score.value)) score.setCustomValidity('Use a whole-number score.');
+            if (!scoreBlank && Number(score.value) > 500) score.setCustomValidity('Score cannot exceed 500.');
             if (!maxBlank && !/^[1-9]\d*$/.test(max.value)) max.setCustomValidity('Use a positive whole-number maximum.');
+            if (!maxBlank && Number(max.value) > 500) max.setCustomValidity('Maximum score cannot exceed 500.');
             if (!maxBlank && Number(score.value) > Number(max.value)) score.setCustomValidity('Score cannot exceed the maximum.');
             if (!score.checkValidity() || !max.checkValidity()) {
                 valid = false;
@@ -427,6 +480,7 @@ function updateScorePreview() {
     };
     document.getElementById('courseCalculationNote').textContent = notes[status];
     updateExamPrediction(totals);
+    syncPredictorMaxFromSelectedExam();
 }
 
 function updateExamPrediction(components) {
@@ -447,7 +501,6 @@ function updateExamPrediction(components) {
     if (pending.length > 0 && (!selected || selected.maximum > 0)) {
         selected = pending[0];
         select.value = selected.id;
-        maxInput.value = '';
     }
     select.disabled = exams.length === 0;
     maxInput.disabled = pending.length === 0;
@@ -494,8 +547,8 @@ function updateExamPrediction(components) {
         result.textContent = 'Enter the examination’s maximum score.';
         return;
     }
-    if (!maxInput.checkValidity() || !/^[1-9]\d*$/.test(maxInput.value)) {
-        result.textContent = 'Enter a positive whole-number exam maximum.';
+    if (!maxInput.checkValidity() || !/^[1-9]\d*$/.test(maxInput.value) || Number(maxInput.value) > 500) {
+        result.textContent = 'Enter a positive whole-number exam maximum up to 500.';
         return;
     }
     const target = window.courseGradeScale.find(([, grade]) => grade === window.courseTargetGrade);

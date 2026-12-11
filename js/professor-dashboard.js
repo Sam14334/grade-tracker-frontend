@@ -59,6 +59,9 @@ async function bootstrapProfessorDashboard() {
                 await openProfessorTemplate(0, { updateHistory: false });
             }
             if (activeProfessorTab === 'standing') await refreshStandings();
+        }, async () => {
+            await loadProfessorTemplates({ force: true });
+            return enrolledTemplates;
         });
         initProfessorDashboard();
         professorDashboardReady = true;
@@ -97,9 +100,11 @@ function initProfessorDashboard() {
     showProfessorFlash();
 
     for (const id of ['publishedTemplatesList', 'cancelEditingLink']) {
-        document.getElementById(id).addEventListener('click', followTemplateLink);
+        const element = document.getElementById(id);
+        if (element) element.addEventListener('click', followTemplateLink);
     }
-    document.getElementById('logoutBtn').addEventListener('click', ProtectedPage.logout);
+    const logoutButton = document.getElementById('logoutBtn');
+    if (logoutButton) logoutButton.addEventListener('click', ProtectedPage.logout);
     setInterval(refreshStandings, 15000);
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) refreshStandings();
@@ -113,6 +118,7 @@ function handleProfessorLoadError(error) {
 
 function initializeStandingDialogScrollLock() {
     const dialog = document.getElementById('standingDialog');
+    if (!dialog) return;
     dialog.addEventListener('close', () => setStandingDialogScrollLock(false));
 }
 
@@ -437,16 +443,16 @@ function validatePublishForm(event) {
     if (loadingTemplate || savingTemplateIds.has(editingTemplateId)) return false;
 
     if (!calculateTotalWeight()) {
-        alert('Midterms and Finals must each total 100%.');
+        showProfessorAlert('Midterms and Finals must each total 100%.');
         return false;
     }
     for (const section of document.querySelectorAll('.period-components')) {
         if (section.querySelectorAll('.comp-exam:checked').length > 1) {
-            alert('Each period can have at most one checked exam.');
+            showProfessorAlert('Each period can have at most one checked exam.');
             return false;
         }
         if (section.querySelectorAll('.comp-attendance:checked').length > 1) {
-            alert('Each period can have at most one Attendance component.');
+            showProfessorAlert('Each period can have at most one Attendance component.');
             return false;
         }
     }
@@ -528,8 +534,9 @@ function renderTemplatesList() {
 
         card.innerHTML = `
             <div class="flex items-start justify-between gap-2">
-                <p class="min-w-0 truncate text-[9px] font-extrabold text-slate-800">${escapeHtml(tpl.code)} · ${escapeHtml(tpl.title)}</p>
+                <p class="min-w-0 break-words text-[9px] font-extrabold leading-relaxed text-slate-800">${escapeHtml(tpl.code)} · ${escapeHtml(tpl.title)}</p>
                 <div class="flex shrink-0 items-center gap-1">
+                    <button type="button" onclick="showTemplateDetails(${Number(tpl.id)})" class="rounded-md border border-stone-200 px-2 py-1 text-[7px] font-bold text-stone-600 hover:bg-stone-50">View Details</button>
                     <button type="button" onclick="selectTemplateCode(${Number(tpl.id)})" class="rounded-md border border-stone-200 px-2 py-1 text-[7px] font-bold text-stone-600 hover:bg-stone-50">View Code</button>
                     <a href="professor_dashboard.html?edit=${Number(tpl.id)}#templates" data-template-id="${Number(tpl.id)}" class="rounded-md bg-maroon-50 px-2 py-1 text-[7px] font-bold text-maroon-900 hover:bg-maroon-100">Edit</a>
                     <button type="button" onclick="removeTemplate(${Number(tpl.id)})" aria-label="Delete ${escapeHtml(tpl.code)} template" class="flex h-6 w-6 items-center justify-center rounded-md text-stone-400 hover:bg-rose-50 hover:text-rose-600"><i class="fa-solid fa-trash-can"></i></button>
@@ -584,6 +591,88 @@ function selectTemplateCode(templateId) {
     if (template) renderActiveClassCode(template);
 }
 
+async function showTemplateDetails(templateId) {
+    const dialog = document.getElementById('templateDetailsDialog');
+    const content = document.getElementById('templateDetailsContent');
+    if (!dialog || !content) return;
+
+    content.innerHTML = '<p class="py-8 text-center text-xs text-stone-500">Loading course details…</p>';
+    dialog.showModal();
+
+    let detail;
+    try {
+        detail = await API.get(`/templates/${templateId}`);
+    } catch (error) {
+        content.innerHTML = `<p class="rounded-lg bg-rose-50 p-4 text-xs text-rose-700">${escapeHtml(error.message || 'Could not load course details.')}</p>`;
+        return;
+    }
+
+    const template = detail.template;
+    if (!template || Number(template.id) !== templateId) {
+        content.innerHTML = '<p class="rounded-lg bg-rose-50 p-4 text-xs text-rose-700">Course details were incomplete.</p>';
+        return;
+    }
+
+    document.getElementById('templateDetailsTitle').textContent =
+        `${template.code} · ${template.title}`;
+    const students = Array.isArray(detail.students) ? detail.students : [];
+    const componentGroups = { midterms: [], finals: [] };
+    for (const component of template.components || []) {
+        if (componentGroups[component.period]) componentGroups[component.period].push(component);
+    }
+
+    const periodMarkup = Object.entries(componentGroups).map(([period, components]) => `
+        <section class="rounded-xl border border-stone-200 bg-[#fbfaf8] p-3">
+            <div class="mb-2 flex items-center justify-between">
+                <h3 class="text-xs font-extrabold text-slate-800">${periodLabels[period]}</h3>
+                <span class="text-[10px] font-bold text-stone-500">${components.reduce((total, component) => total + Number(component.weight), 0)}% total</span>
+            </div>
+            <div class="space-y-2">
+                ${components.length ? components.map(component => `
+                    <div class="flex items-center justify-between gap-3 rounded-lg border border-stone-100 bg-white px-3 py-2">
+                        <div class="min-w-0">
+                            <p class="truncate text-[11px] font-bold text-slate-800">${escapeHtml(component.name)}</p>
+                            <p class="mt-0.5 text-[9px] text-stone-500">${component.is_exam ? 'Exam' : component.is_attendance ? 'Attendance' : 'Coursework'}${component.is_professor_managed ? ' · Professor managed' : ''}</p>
+                        </div>
+                        <strong class="shrink-0 text-xs text-maroon-900">${Number(component.weight)}%</strong>
+                    </div>
+                `).join('') : '<p class="text-[10px] italic text-stone-500">No components configured.</p>'}
+            </div>
+        </section>
+    `).join('');
+
+    const studentMarkup = students.length
+        ? students.map(student => `
+            <li class="flex items-center justify-between gap-3 border-b border-stone-100 px-3 py-2 last:border-0">
+                <div class="min-w-0">
+                    <p class="truncate text-[11px] font-bold text-slate-800">${escapeHtml(student.student)}</p>
+                    <p class="truncate text-[9px] text-stone-500">${escapeHtml(student.email)}</p>
+                </div>
+                <span class="shrink-0 rounded-full bg-stone-100 px-2 py-1 text-[9px] font-bold text-stone-600">${escapeHtml(student.status)}</span>
+            </li>
+        `).join('')
+        : '<li class="p-4 text-center text-[10px] italic text-stone-500">No students are enrolled in this course.</li>';
+
+    content.innerHTML = `
+        <div class="grid gap-4 lg:grid-cols-2">
+            <section>
+                <div class="mb-2 flex items-center justify-between">
+                    <h3 class="text-sm font-extrabold text-slate-900">Grading Components</h3>
+                    <span class="text-[10px] font-semibold text-stone-500">${Number(template.units).toFixed(1)} units</span>
+                </div>
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">${periodMarkup}</div>
+            </section>
+            <section>
+                <div class="mb-2 flex items-center justify-between">
+                    <h3 class="text-sm font-extrabold text-slate-900">Enrolled Students</h3>
+                    <span class="text-[10px] font-semibold text-stone-500">${students.length} enrolled</span>
+                </div>
+                <ul tabindex="0" aria-label="Enrolled students" style="max-height:55vh;overflow-y:auto;overscroll-behavior:contain" class="rounded-xl border border-stone-200 bg-white">${studentMarkup}</ul>
+            </section>
+        </div>
+    `;
+}
+
 async function copyActiveClassCode() {
     const code = document.getElementById('classCodeDisplay').dataset.code;
     const status = document.getElementById('classCodeCopyStatus');
@@ -621,13 +710,16 @@ async function removeTemplate(id) {
 
 function initializeClassStanding() {
     const courseFilter = document.getElementById('courseFilter');
+    const rankSort = document.getElementById('rankSort');
+    const studentSearch = document.getElementById('studentSearch');
+    if (!courseFilter || !rankSort || !studentSearch) return;
     updateCourseOptions();
     courseFilter.addEventListener('change', () => {
         renderClassStanding();
         emitCohortContext();
     });
-    document.getElementById('rankSort').addEventListener('change', renderClassStanding);
-    document.getElementById('studentSearch').addEventListener('input', renderClassStanding);
+    rankSort.addEventListener('change', renderClassStanding);
+    studentSearch.addEventListener('input', renderClassStanding);
     document.querySelectorAll('.standing-filter').forEach(button => {
         button.addEventListener('click', () => {
             activeStandingFilter = button.dataset.standingFilter;
@@ -779,6 +871,10 @@ function getVisibleStandings() {
 
 function formatPercentage(value) {
     return value === null || value === undefined ? '—' : `${Number(value).toFixed(1)}%`;
+}
+
+function formatPoints(value) {
+    return Number(value).toFixed(2).replace(/\.?0+$/, '');
 }
 
 function standingStatus(row) {
@@ -991,7 +1087,7 @@ function showStandingDetails(enrollmentId) {
             : Math.max(0, Math.min(100, Number(component.percentage)));
         const effectiveWeight = Number(component.weight) / 2;
         const assessments = component.assessments.length
-            ? component.assessments.map(assessment => `<li class="flex justify-between gap-2 py-1 text-[11px] text-stone-600"><span class="truncate">${escapeHtml(assessment.title)}</span><span class="shrink-0 font-semibold">${Number(assessment.score)} / ${Number(assessment.max)}</span></li>`).join('')
+            ? component.assessments.map(assessment => `<li class="flex justify-between gap-2 py-1 text-[11px] text-stone-600"><span class="truncate">${escapeHtml(assessment.title)}</span><span class="shrink-0 font-semibold">${formatPoints(assessment.score)} / ${Number(assessment.max)}</span></li>`).join('')
             : '<li class="py-1 text-[11px] italic text-stone-500">No scores entered</li>';
         return `<article class="rounded-lg border border-stone-100 bg-[#fbfaf8] p-3">
             <div class="flex items-center justify-between gap-2">
@@ -1002,7 +1098,7 @@ function showStandingDetails(enrollmentId) {
             <div class="mt-2 h-2 overflow-hidden rounded-full bg-stone-200" role="img" aria-label="${escapeHtml(component.name)}: ${formatPercentage(percentage)}">
                 <div class="h-full rounded-full ${percentage === null ? 'bg-stone-400' : percentage >= 90 ? 'bg-emerald-600' : percentage >= 75 ? 'bg-blue-600' : 'bg-amber-600'}" style="width:${percentage ?? 0}%"></div>
             </div>
-            <p class="mt-1 text-[11px] font-semibold ${percentage === null ? 'text-stone-500' : 'text-emerald-700'}">${percentage === null ? 'Pending scores' : `${Number(component.score)} / ${Number(component.max)} points`}</p>
+            <p class="mt-1 text-[11px] font-semibold ${percentage === null ? 'text-stone-500' : 'text-emerald-700'}">${percentage === null ? 'Pending scores' : `${formatPoints(component.score)} / ${Number(component.max)} points`}</p>
             <details class="mt-2 border-t border-stone-200 pt-2 text-left">
                 <summary class="cursor-pointer text-[11px] font-bold text-stone-600">Assessment scores</summary>
                 <ul class="mt-1">${assessments}</ul>

@@ -4,12 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Class Standing | GradeSeer</title>
-    <link rel="stylesheet" href="css/tailwind-app.css?v=20261206-6">
+    <link rel="icon" type="image/svg+xml" href="gradeseer_logo.svg">
+    <link rel="stylesheet" href="css/tailwind-app.css?v=20261206-7">
     <link rel="stylesheet" href="css/diagnostics.css?v=20261206-1">
-    <link rel="stylesheet" href="css/semester-archive.css">
+    <link rel="stylesheet" href="css/semester-archive.css?v=20261211-6">
     <link rel="stylesheet" href="css/sidebar.css?v=20261205-3">
     <link rel="stylesheet" href="css/dashboard-typography.css?v=20261204-1">
     <link rel="stylesheet" href="css/dashboard-surfaces.css?v=20261205-6">
+    <link rel="stylesheet" href="css/brand.css">
     <script defer src="js/sidebar.js?v=20261205-1"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -19,9 +21,7 @@
     <!-- Header Navigation -->
     <header class="bg-maroon-900 text-white h-14 sticky top-0 z-40 shadow-md flex items-center justify-between px-5 sm:px-7">
         <div class="flex items-center space-x-3">
-            <div class="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center font-bold text-xs border border-white/20">
-                <i class="fa-solid fa-graduation-cap"></i>
-            </div>
+            <img class="brand-logo" src="gradeseer_logo.svg" width="48" height="36" alt="">
             <span class="font-extrabold text-sm sm:text-base tracking-wide">GradeSeer</span>
         </div>
 
@@ -347,24 +347,31 @@
                 </dl>
 
                 <section id="archive-records" class="space-y-3" aria-label="Archived teaching terms"></section>
-                <dialog id="archive-term-dialog" aria-labelledby="archive-term-dialog-title" class="w-[calc(100%_-_2rem)] max-w-lg overflow-hidden rounded-2xl border border-stone-200 bg-white p-0 text-slate-800 shadow-2xl backdrop:bg-slate-950/60">
-                    <form id="archive-term-form" class="space-y-5" novalidate>
-                        <div class="flex items-start gap-3 border-b border-stone-100 bg-stone-50 p-5">
+                <dialog id="archive-term-dialog" aria-labelledby="archive-term-dialog-title" class="w-[calc(100%_-_2rem)] max-w-lg overflow-y-auto rounded-2xl border border-stone-200 bg-white p-0 text-slate-800 shadow-2xl backdrop:bg-slate-950/60">
+                    <form id="archive-term-form" class="space-y-2" novalidate>
+                        <div class="flex items-center gap-3 border-b border-stone-100 bg-stone-50 px-5 pt-3 pb-4">
                             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-maroon-100 text-maroon-900" aria-hidden="true">
                                 <i class="fa-solid fa-box-archive"></i>
                             </span>
                             <div>
                                 <h2 id="archive-term-dialog-title" class="text-lg font-bold text-slate-900">Archive active semester</h2>
-                                <p class="mt-1 text-xs leading-relaxed text-stone-600">Active classes will be archived under this term and can be restored later.</p>
                             </div>
                         </div>
-                        <div class="space-y-2 px-5">
+                        <div class="space-y-1.5 px-5">
                             <label for="archive-term-name" class="block text-xs font-semibold text-stone-700">Term name</label>
                             <input id="archive-term-name" name="semesterName" required maxlength="100" autocomplete="off" class="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-maroon-800 focus:ring-2 focus:ring-maroon-100" placeholder="e.g. First Semester 2026–2027">
-                            <p class="text-[11px] text-stone-500">Use a clear name such as “First Semester 2026–2027”.</p>
+                            <label for="archive-scope" class="block text-xs font-semibold text-stone-700">Archive</label>
+                            <select id="archive-scope" class="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm">
+                                <option value="all">Whole semester</option>
+                                <option value="selected">Selected classes</option>
+                            </select>
+                            <fieldset id="archive-selection" hidden>
+                                <legend class="text-xs font-semibold text-stone-700">Active classes</legend>
+                                <div id="archive-course-list" class="max-h-72 overflow-y-auto text-sm"></div>
+                            </fieldset>
+                            <p id="archive-term-error" class="min-h-8 text-xs leading-4 text-rose-700" role="alert"></p>
                         </div>
-                        <div class="space-y-4 px-5 pb-5">
-                            <p id="archive-term-error" class="empty:hidden text-xs text-rose-700" role="alert"></p>
+                        <div class="px-5 pb-5">
                             <div class="flex justify-end gap-2">
                                 <button type="button" data-close-archive-dialog class="rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-50">Cancel</button>
                                 <button type="submit" id="archive-term-submit" class="rounded-xl bg-maroon-900 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-maroon-800 disabled:cursor-not-allowed disabled:opacity-50">Archive Semester</button>
@@ -394,6 +401,19 @@
 
         </main>
     </div>
+
+    <dialog id="templateDetailsDialog" aria-labelledby="templateDetailsTitle" class="w-[calc(100%_-_2rem)] max-w-4xl overflow-hidden rounded-2xl border border-stone-200 bg-white p-0 text-slate-800 shadow-2xl backdrop:bg-slate-950/60">
+        <div class="flex items-start justify-between gap-4 border-b border-stone-100 bg-stone-50 px-5 py-4">
+            <div>
+                <p class="text-[10px] font-bold uppercase tracking-wider text-maroon-800">Course template</p>
+                <h2 id="templateDetailsTitle" class="mt-1 text-lg font-extrabold text-slate-900">Course details</h2>
+            </div>
+            <button type="button" onclick="document.getElementById('templateDetailsDialog').close()" aria-label="Close course details" class="flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-200 hover:text-slate-900">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </div>
+        <div id="templateDetailsContent" class="max-h-[75vh] overflow-y-auto p-5"></div>
+    </dialog>
 
     <dialog id="standingDialog" class="w-[min(42rem,calc(100%-2rem))] max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl p-0 shadow-2xl backdrop:bg-slate-950/50">
         <div class="overflow-hidden rounded-2xl bg-[#fbf9f5]">
@@ -483,7 +503,6 @@
 
             <div class="flex flex-wrap gap-2">
                 <button type="button" id="attendanceDownloadExcel" class="rounded-lg bg-stone-100 px-3 py-2 text-xs font-bold text-stone-800 disabled:opacity-50">Download Excel (.xlsx)</button>
-                <button type="button" id="attendanceDownloadCsv" class="rounded-lg bg-stone-100 px-3 py-2 text-xs font-bold text-stone-800">CSV Fallback</button>
             </div>
             <p id="attendanceSpreadsheetStatus" role="status" class="text-xs text-stone-600" hidden></p>
             <label class="block text-xs font-semibold">Completed attendance sheet
@@ -525,9 +544,9 @@
     <script src="js/config.js"></script>
     <script src="js/api.js"></script>
     <script src="js/protected-page.js"></script>
-    <script src="js/archive/semester-archive.js?v=20261206-17"></script>
-    <script src="js/professor-attendance.js?v=20261205-2"></script>
-    <script src="js/professor-dashboard.js?v=20261206-12"></script>
+    <script src="js/archive/semester-archive.js?v=20261211-6"></script>
+    <script src="js/professor-attendance.js?v=20261211-2"></script>
+    <script src="js/professor-dashboard.js?v=20261211-8"></script>
     <script type="module" src="js/rba/professor-dashboard.js?v=20261205-1"></script>
 </body>
 </html>

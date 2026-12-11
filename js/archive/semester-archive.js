@@ -1,4 +1,4 @@
-function initializeSemesterArchive(role, onChange) {
+function initializeSemesterArchive(role, onChange, loadActiveCourses) {
     const pane = document.getElementById('tab-content-archive');
     const sessionStatus = document.getElementById('archive-session-status');
     const archiveButton = document.getElementById('archive-active-term');
@@ -7,6 +7,9 @@ function initializeSemesterArchive(role, onChange) {
     const archiveDialog = document.getElementById('archive-term-dialog');
     const archiveForm = document.getElementById('archive-term-form');
     const archiveNameInput = document.getElementById('archive-term-name');
+    const archiveScope = document.getElementById('archive-scope');
+    const archiveSelection = document.getElementById('archive-selection');
+    const archiveCourseList = document.getElementById('archive-course-list');
     const archiveError = document.getElementById('archive-term-error');
     const archiveSubmit = document.getElementById('archive-term-submit');
     const restoreConfirmationDialog = document.getElementById('archive-confirm-dialog');
@@ -190,6 +193,7 @@ function initializeSemesterArchive(role, onChange) {
             const grade = result?.grade;
             const status = result?.status || 'Not available';
             details.textContent = `${Number(course.units || 0).toFixed(1)} units · Final grade: ${formatGrade(grade)} · ${status}`;
+            content.appendChild(renderGradeBreakdown(result));
             return card;
         }
 
@@ -210,6 +214,80 @@ function initializeSemesterArchive(role, onChange) {
             content.appendChild(tables);
         }
         return card;
+    }
+
+    function renderGradeBreakdown(result) {
+        const breakdown = document.createElement('div');
+        breakdown.className = 'archive-grade-breakdown text-xs text-stone-700';
+        const components = result?.componentResults || [];
+        for (const [period, label] of [['midterms', 'Midterms'], ['finals', 'Finals']]) {
+            const grade = result?.periods?.[period];
+            const categories = components.filter(component => component.period === period);
+            if (!grade && !categories.length) continue;
+
+            const section = document.createElement('section');
+            const heading = document.createElement('h5');
+            heading.className = 'font-semibold text-slate-900';
+            const percentage = grade?.percentage == null ? '' : ` · ${formatGrade(grade.percentage)}%`;
+            const status = grade?.status ? ` · ${grade.status}` : '';
+            heading.textContent = `${label} · Grade: ${formatGrade(grade?.grade)}${percentage}${status}`;
+            section.appendChild(heading);
+
+            const list = document.createElement('ul');
+            list.className = 'mt-1 space-y-1';
+            for (const component of categories) {
+                const item = document.createElement('li');
+                item.className = 'archive-grade-component';
+                const hasAssessments = component.assessments?.length > 0;
+                const row = document.createElement(hasAssessments ? 'summary' : 'div');
+                row.className = 'archive-grade-row';
+                const summary = document.createElement('span');
+                const name = document.createElement('strong');
+                name.textContent = component.name;
+                const meta = document.createElement('span');
+                meta.className = 'block text-stone-600';
+                const points = component.max > 0 ? ` · ${component.score} / ${component.max}` : '';
+                meta.textContent = `${component.weight}% of period${points}`;
+                summary.append(name, meta);
+                row.appendChild(summary);
+
+                const score = document.createElement('span');
+                if (Number.isFinite(component.percentage)) {
+                    score.className = 'archive-grade-percent';
+                    score.textContent = `${component.percentage.toFixed(1)}%`;
+                    const bar = document.createElement('meter');
+                    bar.className = 'rba-meter';
+                    bar.max = 100;
+                    bar.value = component.percentage;
+                    bar.setAttribute('aria-label', `${label} ${component.name} score`);
+                    row.append(score, bar);
+                } else {
+                    score.className = 'text-stone-600';
+                    score.textContent = 'No scores saved';
+                    row.appendChild(score);
+                }
+                if (hasAssessments) {
+                    const disclosure = document.createElement('details');
+                    row.classList.add('archive-grade-toggle');
+                    const assessments = document.createElement('ul');
+                    assessments.className = 'archive-grade-assessments text-stone-600';
+                    for (const assessment of component.assessments) {
+                        const entry = document.createElement('li');
+                        entry.textContent = `${assessment.title} · ${assessment.score} / ${assessment.max}`;
+                        assessments.appendChild(entry);
+                    }
+                    disclosure.append(row, assessments);
+                    item.appendChild(disclosure);
+                } else {
+                    item.appendChild(row);
+                }
+                list.appendChild(item);
+            }
+            if (categories.length) section.appendChild(list);
+            breakdown.appendChild(section);
+        }
+        if (!breakdown.childElementCount) breakdown.textContent = 'Grade breakdown unavailable for this archive.';
+        return breakdown;
     }
 
     function renderStudentTable(students, label) {
@@ -254,12 +332,44 @@ function initializeSemesterArchive(role, onChange) {
             : '—';
     }
 
-    function openArchiveDialog() {
-        archiveForm.reset();
+    function updateArchiveScope() {
+        if (!archiveScope || !archiveSelection) return;
+        const selected = archiveScope.value === 'selected';
+        archiveSelection.hidden = !selected;
+        archiveSubmit.textContent = selected
+            ? (isStudent ? 'Archive Selected Courses' : 'Archive Selected Classes')
+            : 'Archive Semester';
         archiveError.textContent = '';
+    }
+
+    async function openArchiveDialog() {
+        archiveForm.reset();
+        updateArchiveScope();
         sessionStatus.textContent = '';
+        if (archiveCourseList) archiveCourseList.textContent = 'Loading active courses…';
         archiveDialog.showModal();
         archiveNameInput.focus();
+
+        if (!archiveCourseList) return;
+        try {
+            const courses = await loadActiveCourses();
+            archiveCourseList.replaceChildren();
+            for (const course of courses) {
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.name = 'courseId';
+                checkbox.value = isStudent ? course.enrollmentId : course.id;
+
+                const label = document.createElement('label');
+                label.className = 'flex items-center gap-2 py-1';
+                const classCode = course.classCode ? ` (${course.classCode})` : '';
+                label.append(checkbox, `${course.code} — ${course.title}${classCode}`);
+                archiveCourseList.append(label);
+            }
+            if (!courses.length) archiveCourseList.textContent = 'No active courses to select.';
+        } catch {
+            archiveCourseList.textContent = 'Could not load active courses. Reopen this dialog to retry.';
+        }
     }
 
     async function archiveActiveTerm(event) {
@@ -273,14 +383,24 @@ function initializeSemesterArchive(role, onChange) {
             return;
         }
 
+        const payload = { semesterName };
+        if (archiveScope?.value === 'selected') {
+            const selectedIds = new FormData(archiveForm).getAll('courseId').map(Number);
+            if (!selectedIds.length) {
+                archiveError.textContent = isStudent ? 'Select at least one course.' : 'Select at least one class.';
+                return;
+            }
+            payload[isStudent ? 'enrollmentIds' : 'templateIds'] = selectedIds;
+        }
+
         archiveSubmit.disabled = true;
         archiveButton.disabled = true;
         archiveError.textContent = '';
-        sessionStatus.textContent = 'Archiving the active semester…';
+        sessionStatus.textContent = 'Archiving…';
         let archived = false;
         try {
             const path = isStudent ? '/student/semesters/archive' : '/professor/semesters/archive';
-            const result = await window.API.post(path, { semesterName });
+            const result = await window.API.post(path, payload);
             archived = true;
             archiveDialog.close();
             await refreshAfterChange();
@@ -289,7 +409,7 @@ function initializeSemesterArchive(role, onChange) {
             sessionStatus.textContent = `Archived ${count} ${items} as “${semesterName}”.`;
         } catch (error) {
             if (archived) {
-                sessionStatus.textContent = `Term archived, but some data could not refresh: ${error.message || 'reload this page.'}`;
+                sessionStatus.textContent = `Archive saved, but some data could not refresh: ${error.message || 'reload this page.'}`;
             } else {
                 archiveError.textContent = error.message || 'Could not archive this term. Please try again.';
                 sessionStatus.textContent = '';
@@ -349,6 +469,7 @@ function initializeSemesterArchive(role, onChange) {
     }
 
     archiveButton.addEventListener('click', openArchiveDialog);
+    if (archiveScope) archiveScope.addEventListener('change', updateArchiveScope);
     archiveForm.addEventListener('submit', archiveActiveTerm);
     archiveDialog.querySelector('[data-close-archive-dialog]').addEventListener('click', () => archiveDialog.close());
 
