@@ -258,6 +258,7 @@ function initializeSemesterArchive(role, onChange, loadActiveCourses) {
     }
 
     function updateArchiveScope() {
+        if (!archiveScope || !archiveSelection) return;
         const selected = archiveScope.value === 'selected';
         archiveSelection.hidden = !selected;
         archiveSubmit.textContent = selected
@@ -270,10 +271,11 @@ function initializeSemesterArchive(role, onChange, loadActiveCourses) {
         archiveForm.reset();
         updateArchiveScope();
         sessionStatus.textContent = '';
-        archiveCourseList.textContent = 'Loading active courses…';
+        if (archiveCourseList) archiveCourseList.textContent = 'Loading active courses…';
         archiveDialog.showModal();
         archiveNameInput.focus();
 
+        if (!archiveCourseList) return;
         try {
             const courses = await loadActiveCourses();
             archiveCourseList.replaceChildren();
@@ -307,7 +309,7 @@ function initializeSemesterArchive(role, onChange, loadActiveCourses) {
         }
 
         const payload = { semesterName };
-        if (archiveScope.value === 'selected') {
+        if (archiveScope?.value === 'selected') {
             const selectedIds = new FormData(archiveForm).getAll('courseId').map(Number);
             if (!selectedIds.length) {
                 archiveError.textContent = isStudent ? 'Select at least one course.' : 'Select at least one class.';
@@ -392,7 +394,7 @@ function initializeSemesterArchive(role, onChange, loadActiveCourses) {
     }
 
     archiveButton.addEventListener('click', openArchiveDialog);
-    archiveScope.addEventListener('change', updateArchiveScope);
+    if (archiveScope) archiveScope.addEventListener('change', updateArchiveScope);
     archiveForm.addEventListener('submit', archiveActiveTerm);
     archiveDialog.querySelector('[data-close-archive-dialog]').addEventListener('click', () => archiveDialog.close());
 
