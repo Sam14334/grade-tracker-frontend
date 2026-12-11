@@ -186,7 +186,14 @@
         const confirm = byId('attendanceConfirm');
         const close = byId('attendanceClose');
         const downloadExcel = byId('attendanceDownloadExcel');
-        const downloadCsv = byId('attendanceDownloadCsv');
+        const openButton = byId('openAttendanceImportBtn');
+
+        const elements = [
+            dialog, courseSelect, period, componentSelect, sessions, file, preview,
+            previewRows, status, spreadsheetStatus, confirm, close, downloadExcel,
+            openButton
+        ];
+        if (elements.some(element => !element)) return;
 
         let roster;
         let rows = [];
@@ -201,7 +208,6 @@
         function setDownloadAvailability(loading = loadingRoster) {
             loadingRoster = loading;
             downloadExcel.disabled = loading || !window.XLSX;
-            downloadCsv.disabled = loading;
             file.disabled = loading || importing || !window.XLSX;
         }
 
@@ -289,7 +295,7 @@
             loadRoster();
         }
 
-        byId('openAttendanceImportBtn').addEventListener('click', async () => {
+        openButton.addEventListener('click', async () => {
             dialog.showModal();
             const request = ++targetVersion;
             roster = undefined;
@@ -361,7 +367,6 @@
         }
 
         downloadExcel.addEventListener('click', () => download('xlsx'));
-        downloadCsv.addEventListener('click', () => download('csv'));
 
         file.addEventListener('change', async () => {
             const selected = file.files[0];

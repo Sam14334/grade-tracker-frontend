@@ -7,8 +7,8 @@ let semesterArchive;
 let studentGradesData = [];
 let targetGwaGoal = null;
 let gwaGoalStorageKey = '';
-let scholarshipRiskSessionKey = '';
 let scholarshipRiskReviewEnrollmentId = null;
+let scholarshipRiskSessionKey = '';
 let trendChartResizeTimer = null;
 let trendChartResizeListenerAttached = false;
 let trendChartResizeObserver = null;
@@ -222,7 +222,8 @@ function initializeScholarshipRiskAlert(userId) {
 
     if (!dontShowAgain && !alreadyShownThisSession) {
         window.setTimeout(() => {
-            if (!dashboardData?.courses.length) return;
+            if (dashboardData?.analytics.currentGwa === null ||
+                dashboardData?.analytics.currentGwa === undefined) return;
 
             try {
                 sessionStorage.setItem(scholarshipRiskSessionKey, 'true');
