@@ -41,6 +41,10 @@ async function bootstrapStudentDashboard() {
             renderEnrolledTemplates();
             recalculateGradesAndStats(false);
             emitRbaContext();
+        }, async () => {
+            await dashboardReady;
+            const data = await loadStudentDashboardData();
+            return data.courses;
         });
         if (window.location.hash === '#archive') semesterArchive.show();
         const dashboardReady = loadStudentDashboardData().then(initStudentDashboard);
