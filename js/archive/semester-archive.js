@@ -1,4 +1,4 @@
-function initializeSemesterArchive(role, onChange) {
+function initializeSemesterArchive(role, onChange, loadActiveCourses) {
     const pane = document.getElementById('tab-content-archive');
     const sessionStatus = document.getElementById('archive-session-status');
     const archiveButton = document.getElementById('archive-active-term');
@@ -7,6 +7,9 @@ function initializeSemesterArchive(role, onChange) {
     const archiveDialog = document.getElementById('archive-term-dialog');
     const archiveForm = document.getElementById('archive-term-form');
     const archiveNameInput = document.getElementById('archive-term-name');
+    const archiveScope = document.getElementById('archive-scope');
+    const archiveSelection = document.getElementById('archive-selection');
+    const archiveCourseList = document.getElementById('archive-course-list');
     const archiveError = document.getElementById('archive-term-error');
     const archiveSubmit = document.getElementById('archive-term-submit');
     const restoreConfirmationDialog = document.getElementById('archive-confirm-dialog');
@@ -254,12 +257,42 @@ function initializeSemesterArchive(role, onChange) {
             : '—';
     }
 
-    function openArchiveDialog() {
-        archiveForm.reset();
+    function updateArchiveScope() {
+        const selected = archiveScope.value === 'selected';
+        archiveSelection.hidden = !selected;
+        archiveSubmit.textContent = selected
+            ? (isStudent ? 'Archive Selected Courses' : 'Archive Selected Classes')
+            : 'Archive Semester';
         archiveError.textContent = '';
+    }
+
+    async function openArchiveDialog() {
+        archiveForm.reset();
+        updateArchiveScope();
         sessionStatus.textContent = '';
+        archiveCourseList.textContent = 'Loading active courses…';
         archiveDialog.showModal();
         archiveNameInput.focus();
+
+        try {
+            const courses = await loadActiveCourses();
+            archiveCourseList.replaceChildren();
+            for (const course of courses) {
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.name = 'courseId';
+                checkbox.value = isStudent ? course.enrollmentId : course.id;
+
+                const label = document.createElement('label');
+                label.className = 'flex items-center gap-2 py-1';
+                const classCode = course.classCode ? ` (${course.classCode})` : '';
+                label.append(checkbox, `${course.code} — ${course.title}${classCode}`);
+                archiveCourseList.append(label);
+            }
+            if (!courses.length) archiveCourseList.textContent = 'No active courses to select.';
+        } catch {
+            archiveCourseList.textContent = 'Could not load active courses. Reopen this dialog to retry.';
+        }
     }
 
     async function archiveActiveTerm(event) {
@@ -273,14 +306,24 @@ function initializeSemesterArchive(role, onChange) {
             return;
         }
 
+        const payload = { semesterName };
+        if (archiveScope.value === 'selected') {
+            const selectedIds = new FormData(archiveForm).getAll('courseId').map(Number);
+            if (!selectedIds.length) {
+                archiveError.textContent = isStudent ? 'Select at least one course.' : 'Select at least one class.';
+                return;
+            }
+            payload[isStudent ? 'enrollmentIds' : 'templateIds'] = selectedIds;
+        }
+
         archiveSubmit.disabled = true;
         archiveButton.disabled = true;
         archiveError.textContent = '';
-        sessionStatus.textContent = 'Archiving the active semester…';
+        sessionStatus.textContent = 'Archiving…';
         let archived = false;
         try {
             const path = isStudent ? '/student/semesters/archive' : '/professor/semesters/archive';
-            const result = await window.API.post(path, { semesterName });
+            const result = await window.API.post(path, payload);
             archived = true;
             archiveDialog.close();
             await refreshAfterChange();
@@ -289,7 +332,7 @@ function initializeSemesterArchive(role, onChange) {
             sessionStatus.textContent = `Archived ${count} ${items} as “${semesterName}”.`;
         } catch (error) {
             if (archived) {
-                sessionStatus.textContent = `Term archived, but some data could not refresh: ${error.message || 'reload this page.'}`;
+                sessionStatus.textContent = `Archive saved, but some data could not refresh: ${error.message || 'reload this page.'}`;
             } else {
                 archiveError.textContent = error.message || 'Could not archive this term. Please try again.';
                 sessionStatus.textContent = '';
@@ -349,6 +392,7 @@ function initializeSemesterArchive(role, onChange) {
     }
 
     archiveButton.addEventListener('click', openArchiveDialog);
+    archiveScope.addEventListener('change', updateArchiveScope);
     archiveForm.addEventListener('submit', archiveActiveTerm);
     archiveDialog.querySelector('[data-close-archive-dialog]').addEventListener('click', () => archiveDialog.close());
 
