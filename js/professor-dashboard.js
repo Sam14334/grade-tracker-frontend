@@ -59,6 +59,9 @@ async function bootstrapProfessorDashboard() {
                 await openProfessorTemplate(0, { updateHistory: false });
             }
             if (activeProfessorTab === 'standing') await refreshStandings();
+        }, async () => {
+            await loadProfessorTemplates({ force: true });
+            return enrolledTemplates;
         });
         initProfessorDashboard();
         professorDashboardReady = true;
