@@ -4,14 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Course Scores | GradeSeer</title>
+    <link rel="icon" type="image/svg+xml" href="gradeseer_logo.svg">
     <link rel="stylesheet" href="css/tailwind-app.css?v=20261206-7">
     <link rel="stylesheet" href="css/diagnostics.css?v=20261206-1">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/brand.css">
 </head>
 <body class="bg-[#f8f6f2] text-slate-800 font-sans min-h-screen antialiased">
     <header class="bg-maroon-900 text-white h-14 flex items-center justify-between px-4 sm:px-6 shadow-sm">
-        <a href="student_dashboard.html" class="font-extrabold text-sm sm:text-base tracking-wide">GradeSeer</a>
+        <a href="student_dashboard.html" class="inline-flex items-center gap-3 font-extrabold text-sm sm:text-base tracking-wide">
+            <img class="brand-logo" src="gradeseer_logo.svg" width="48" height="36" alt="">
+            <span>GradeSeer</span>
+        </a>
         <button type="button" id="logoutBtn" class="text-xs font-semibold text-maroon-200 hover:text-white">Logout</button>
     </header>
     <main class="max-w-4xl mx-auto px-4 py-6 sm:p-8 space-y-6">
