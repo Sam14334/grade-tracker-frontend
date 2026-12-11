@@ -1,4 +1,5 @@
 const periodLabels = { midterms: 'Midterms', finals: 'Finals' };
+const predictorMaxima = new Map();
 
 let scoreForm = null;
 let enrollmentId = 0;
@@ -74,10 +75,15 @@ function renderCourse(data) {
     }
 
     Object.entries(periodLabels).forEach(([period, label]) => {
+        const periodSection = document.createElement('section');
         const periodHeading = document.createElement('h2');
-        periodHeading.className = 'text-lg font-extrabold text-maroon-900 pt-3';
-        periodHeading.innerHTML = `${label} <span class="text-xs font-medium text-stone-500">100% period weight · 50% of overall grade</span>`;
-        container.appendChild(periodHeading);
+        periodHeading.id = `score-period-${period}`;
+        periodHeading.className = 'course-section-title score-period-title';
+        periodHeading.textContent = label;
+        periodSection.className = 'score-period';
+        periodSection.setAttribute('aria-labelledby', periodHeading.id);
+        periodSection.appendChild(periodHeading);
+        container.appendChild(periodSection);
 
         data.components.filter(component => component.period === period).forEach(component => {
             const componentId = component.id;
@@ -86,72 +92,57 @@ function renderCourse(data) {
                 ? entries.slice(0, component.is_exam ? 1 : entries.length)
                 : [{ assessment_title: 'Entry 1', raw_score: '', total_items: '' }];
 
-            const section = document.createElement('section');
+            const managed = isProfessorManaged(component);
+            const section = document.createElement('details');
+            section.setAttribute('name', periodHeading.id);
             section.dataset.componentId = componentId;
             section.dataset.period = period;
             section.dataset.weight = String(component.weight);
             section.dataset.isExam = component.is_exam ? '1' : '0';
             section.dataset.nextIndex = String(rows.length);
-            section.className = 'score-component bg-white p-5 sm:p-6 rounded-3xl border border-stone-200 shadow-sm space-y-4';
+            section.className = 'score-component';
+            section.innerHTML = `
+                <summary class="score-component-heading">
+                    <span class="score-component-label">
+                        <span class="score-component-name">${escapeScoreText(component.name)}</span>
+                        <span class="component-summary"></span>
+                    </span>
+                    <span class="score-component-weight">${managed ? 'Prof-Managed · ' : ''}${Number(component.weight)}%</span>
+                </summary>
+                <div class="score-component-body space-y-3">
+                    <div class="score-component-content space-y-3"></div>
+                    <p class="score-weighted-points text-sm text-stone-600" hidden></p>
+                </div>
+            `;
+            const body = section.querySelector('.score-component-content');
 
-            if (isProfessorManaged(component)) {
+            if (managed) {
                 section.dataset.professorManaged = '1';
                 section.dataset.lockedEntries = JSON.stringify(entries);
                 section.dataset.lockedEarned = String(entries.reduce((total, entry) => total + Number(entry.raw_score), 0));
                 section.dataset.lockedMax = String(entries.reduce((total, entry) => total + Number(entry.total_items), 0));
-                section.innerHTML = `
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                        <h2 class="font-bold text-slate-900">${escapeScoreText(component.name)}</h2>
-                        <span class="rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-700">Prof-Managed · ${Number(component.weight)}%</span>
-                    </div>
-                    <p class="component-summary text-xs text-stone-500"></p>
-                `;
                 if (entries.length) {
                     const list = document.createElement('ul');
-                    list.className = 'space-y-2 text-xs text-stone-700';
+                    list.className = 'space-y-2 text-sm text-stone-700';
                     for (const entry of entries) {
                         const item = document.createElement('li');
                         item.textContent = entry.assessment_title + ' · ' + entry.raw_score + ' / ' + entry.total_items;
                         list.appendChild(item);
                     }
-                    section.insertBefore(list, section.querySelector('.component-summary'));
+                    body.appendChild(list);
+                } else {
+                    body.innerHTML = '<p class="text-sm text-stone-600">Your professor uploads scores for this component.</p>';
                 }
-                container.appendChild(section);
+                periodSection.appendChild(section);
                 return;
             }
 
-            const entriesHtml = rows.map((entry, index) => `
-                <div class="score-entry flex items-start gap-3">
-                    <button type="button" class="remove-row mt-6 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-rose-200 bg-rose-50 text-sm font-bold text-rose-700 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 disabled:cursor-not-allowed disabled:opacity-40" title="Remove entry" aria-label="Remove Entry ${index + 1}">×</button>
-                    <div class="score-fields grid min-w-0 flex-1 grid-cols-2 gap-3 items-end sm:grid-cols-[minmax(0,1fr)_7rem_7rem_auto]">
-                    <label class="col-span-2 text-xs font-semibold text-stone-600 sm:col-span-1">Entry name
-                        <input type="text" name="entries[${escapeScoreText(componentId)}][${index}][assessment_title]" maxlength="100" value="${escapeScoreText(entry.assessment_title)}" placeholder="Entry ${index + 1}"
-                            class="entry-title mt-1 block w-full px-3 py-2.5 rounded-xl border border-stone-300 text-xs text-slate-800 outline-none focus:border-maroon-800">
-                    </label>
-                    <label class="text-xs font-semibold text-stone-600">Score
-                        <input type="number" name="entries[${escapeScoreText(componentId)}][${index}][raw_score]" min="0" max="500" step="1" value="${escapeScoreText(entry.raw_score)}" placeholder="0"
-                            class="entry-score mt-1 block w-full px-3 py-2.5 rounded-xl border border-stone-300 text-xs text-slate-800 outline-none focus:border-maroon-800">
-                    </label>
-                    <label class="text-xs font-semibold text-stone-600">Max score
-                        <input type="number" name="entries[${escapeScoreText(componentId)}][${index}][total_items]" min="1" max="500" step="1" value="${escapeScoreText(entry.total_items)}" placeholder="100"
-                            class="entry-max mt-1 block w-full px-3 py-2.5 rounded-xl border border-stone-300 text-xs text-slate-800 outline-none focus:border-maroon-800">
-                    </label>
-                    <button type="button" title="Clear score and max score" class="remove-entry col-span-2 justify-self-start text-xs font-semibold text-rose-700 hover:underline py-2.5 sm:col-span-1 sm:justify-self-end">Clear</button>
-                    </div>
-                </div>`).join('');
-
-            section.innerHTML = `
-                <div class="flex items-center justify-between gap-3">
-                    <h2 class="font-bold text-slate-900">${escapeScoreText(component.name)}</h2>
-                    <span class="text-xs font-bold text-maroon-800 bg-maroon-50 border border-maroon-200 px-3 py-1 rounded-full">${Number(component.weight)}%</span>
-                </div>
-                <div class="score-entries space-y-3">${entriesHtml}</div>
-                <div class="flex flex-wrap justify-between items-center gap-3 pt-1">
-                    <button type="button" class="add-entry text-xs font-bold text-maroon-800 hover:underline"${component.is_exam ? ' hidden' : ''}>+ Add Entry</button>
-                    <p class="component-summary text-xs text-stone-500"></p>
-                </div>
+            body.innerHTML = `
+                <div class="score-entries space-y-3"></div>
+                <button type="button" class="add-entry text-sm font-bold text-maroon-800 hover:underline"${component.is_exam ? ' hidden' : ''}>+ Add Entry</button>
             `;
-            container.appendChild(section);
+            rows.forEach((entry, index) => appendScoreEntry(section, index, entry));
+            periodSection.appendChild(section);
             updateRemoveRowButtons(section);
         });
     });
@@ -189,12 +180,9 @@ function initScoreForm() {
     scoreForm = document.getElementById('courseScoresForm');
 
     scoreForm.addEventListener('input', event => {
-        markScoresChanged();
         if (event.target.classList.contains('entry-score')) clampRawScore(event.target);
-        if (event.target.classList.contains('entry-max')) {
-            clampMaximumScore(event.target);
-            syncPredictorMaxFromExamInput(event.target);
-        }
+        if (event.target.classList.contains('entry-max')) clampMaximumScore(event.target);
+        markScoresChanged();
     });
     scoreForm.addEventListener('click', event => {
         const add = event.target.closest('.add-entry');
@@ -204,13 +192,7 @@ function initScoreForm() {
             const component = add.closest('.score-component');
             const index = Number(component.dataset.nextIndex);
             component.dataset.nextIndex = index + 1;
-            const row = document.getElementById('scoreEntryTemplate').content.cloneNode(true);
-            row.querySelectorAll('[data-field]').forEach(input => {
-                input.name = `entries[${component.dataset.componentId}][${index}][${input.dataset.field}]`;
-            });
-            row.querySelector('.entry-title').value = `Entry ${index + 1}`;
-            row.querySelector('.remove-row').setAttribute('aria-label', `Remove Entry ${index + 1}`);
-            component.querySelector('.score-entries').appendChild(row);
+            appendScoreEntry(component, index);
             updateRemoveRowButtons(component);
             markScoresChanged();
         } else if (removeRow) {
@@ -229,17 +211,19 @@ function initScoreForm() {
     scoreForm.addEventListener('submit', event => {
         event.preventDefault();
         updateScorePreview();
-        if (!scoreForm.reportValidity()) return;
+        const invalidInput = scoreForm.querySelector('input:invalid');
+        if (invalidInput) {
+            invalidInput.closest('.score-component').open = true;
+            invalidInput.reportValidity();
+            return;
+        }
         saveScores();
     });
 
-    document.getElementById('predictorExam').addEventListener('change', () => {
-        syncPredictorMaxFromSelectedExam();
-        updateScorePreview();
-    });
+    document.getElementById('predictorExam').addEventListener('change', updateScorePreview);
     document.getElementById('predictorMax').addEventListener('input', event => {
         clampMaximumScore(event.target);
-        syncSelectedExamMaxFromPredictor();
+        predictorMaxima.set(document.getElementById('predictorExam').value, event.target.value);
         updateScorePreview();
     });
 }
@@ -257,31 +241,21 @@ function clampRawScore(input) {
     if (Number.isFinite(value) && !Number.isInteger(value)) input.value = String(Math.trunc(value));
 }
 
-function selectedExamSection() {
-    const id = document.getElementById('predictorExam').value;
-    return [...document.querySelectorAll('.score-component')]
-        .find(component => component.dataset.componentId === id && component.dataset.isExam === '1');
-}
+function appendScoreEntry(component, index, entry = {}) {
+    const row = document.getElementById('scoreEntryTemplate').content.cloneNode(true);
+    row.querySelectorAll('[data-field]').forEach(input => {
+        const field = input.dataset.field;
+        input.name = `entries[${component.dataset.componentId}][${index}][${field}]`;
+        input.value = entry[field] ?? '';
+    });
+    const title = row.querySelector('.entry-title');
+    title.placeholder = `Entry ${index + 1}`;
+    title.value = entry.assessment_title ?? title.placeholder;
 
-function syncPredictorMaxFromSelectedExam() {
-    const section = selectedExamSection();
-    const max = section?.querySelector('.entry-max');
-    if (max) document.getElementById('predictorMax').value = max.value;
-}
-
-function syncPredictorMaxFromExamInput(input) {
-    const section = input.closest('.score-component');
-    if (section?.dataset.isExam !== '1' ||
-        section.dataset.componentId !== document.getElementById('predictorExam').value) return;
-    document.getElementById('predictorMax').value = input.value;
-}
-
-function syncSelectedExamMaxFromPredictor() {
-    const section = selectedExamSection();
-    const max = section?.querySelector('.entry-max');
-    if (!max) return;
-    max.value = document.getElementById('predictorMax').value;
-    markScoresChanged();
+    // PostgreSQL returns whole scores as decimal strings, such as "85.00".
+    const score = row.querySelector('.entry-score');
+    score.value = score.value.replace(/^(\d+)\.0+$/, '$1');
+    component.querySelector('.score-entries').appendChild(row);
 }
 
 function updateRemoveRowButtons(component) {
@@ -340,7 +314,7 @@ function getRbaScoreSnapshot() {
         components: [...document.querySelectorAll('.score-component')].map(component => ({
             id: component.dataset.componentId,
             period: component.dataset.period,
-            name: component.querySelector('h2')?.textContent?.trim() || 'Category',
+            name: component.querySelector('.score-component-name')?.textContent?.trim() || 'Category',
             weight: Number(component.dataset.weight),
             is_exam: component.dataset.isExam === '1'
         })),
@@ -448,10 +422,20 @@ function updateScorePreview() {
             maximum += Number(max.value);
         });
         totals.push({ id: component.dataset.componentId, period: component.dataset.period,
-            name: component.querySelector('h2').textContent, weight, earned, maximum, isExam, valid });
-        component.querySelector('.component-summary').textContent = maximum > 0
-            ? `${earned.toFixed(2)} / ${maximum} · ${(earned / maximum * 100).toFixed(2)}% · ${(earned / maximum * weight).toFixed(2)} weighted points`
-            : managed ? 'Awaiting professor upload' : isExam ? 'Awaiting exam score' : 'No scored entries yet';
+            name: component.querySelector('.score-component-name').textContent, weight, earned, maximum, isExam, valid,
+            examMax: isExam ? component.querySelector('.entry-max')?.value ?? '' : '' });
+        const summary = component.querySelector('.component-summary');
+        if (!valid) {
+            summary.textContent = 'Check score entries';
+        } else if (maximum > 0) {
+            summary.textContent = `${earned.toFixed(2)} / ${maximum} · ${(earned / maximum * 100).toFixed(1)}%`;
+        } else {
+            summary.textContent = managed ? 'Awaiting professor upload' : isExam ? 'Awaiting exam score' : 'No scored entries yet';
+        }
+        if (rows.length > 1) summary.textContent = `${rows.length} entries · ${summary.textContent}`;
+        const points = component.querySelector('.score-weighted-points');
+        points.hidden = !valid || maximum === 0;
+        points.textContent = points.hidden ? '' : `${(earned / maximum * weight).toFixed(2)} weighted points`;
     });
 
     const periods = {};
@@ -475,12 +459,11 @@ function updateScorePreview() {
         'Invalid weights': 'Midterms and Finals must each total 100%. Ask your professor to correct the template.',
         'Check entries': 'Correct invalid score entries. Scores cannot exceed their maximum.',
         'Incomplete': 'Each non-exam component needs at least one scored entry. Partial scores can be saved.',
-        'In Progress': 'Each period retains its full weights. Pending exams add no points yet; this course stays out of GWA until both periods are complete.',
-        'Complete': 'Overall percentage = 50% Midterms + 50% Finals, converted once to the PUP scale. Save Scores to update your calculator and GWA.'
+        'In Progress': 'This course counts toward your GWA once both periods are complete.',
+        'Complete': 'Save Scores to update your calculator and GWA.'
     };
     document.getElementById('courseCalculationNote').textContent = notes[status];
     updateExamPrediction(totals);
-    syncPredictorMaxFromSelectedExam();
 }
 
 function updateExamPrediction(components) {
@@ -504,8 +487,10 @@ function updateExamPrediction(components) {
     }
     select.disabled = exams.length === 0;
     maxInput.disabled = pending.length === 0;
+    const predictorMax = predictorMaxima.get(selected?.id) ?? selected?.examMax ?? '';
+    if (maxInput.value !== predictorMax) maxInput.value = predictorMax;
     targetLabel.textContent = `Target grade: ${window.courseTargetGrade.toFixed(2)}`;
-    note.textContent = 'Midterm predictions use Midterms only. Final predictions use completed Midterms and Finals. Predictions are not saved as scores.';
+    note.textContent = 'Midterm predictions use Midterms only. Final predictions use completed Midterms and Finals. Changing the exam maximum here only updates the prediction.';
     if (!exams.length) {
         result.textContent = 'No exams are marked in this course template.';
         return;

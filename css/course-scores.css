@@ -1,0 +1,244 @@
+.course-scores {
+    display: grid;
+    gap: 1.25rem;
+    max-width: 80rem;
+}
+
+#courseAlerts:empty,
+.course-scores #courseCalculationNote:empty {
+    display: none;
+}
+
+.course-scores > button {
+    justify-self: start;
+}
+
+.course-scores button:disabled {
+    opacity: .5;
+}
+
+.course-panel,
+.score-period {
+    padding: 1rem;
+    border: 1px solid #e4dcd1;
+    border-radius: 1rem;
+    background: #fff;
+}
+
+.course-section-title {
+    font-size: 1.125rem;
+    font-weight: 800;
+    color: #1a1420;
+}
+
+.course-overview-heading,
+.course-save {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+}
+
+.course-grade-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .5rem;
+    margin-top: .75rem;
+}
+
+.course-grade-grid > div {
+    padding: .75rem;
+    background: #f7f4ef;
+    border-radius: .625rem;
+}
+
+.course-grade-label {
+    font-size: .8125rem;
+    font-weight: 600;
+}
+
+.course-grade-value {
+    margin-top: .25rem;
+    font-size: 1.125rem;
+    font-weight: 800;
+    color: #540918;
+}
+
+.score-periods,
+.score-period {
+    display: grid;
+    align-content: start;
+    gap: .75rem;
+    min-width: 0;
+}
+
+.score-periods > p {
+    grid-column: 1 / -1;
+}
+
+.score-periods {
+    align-items: start;
+}
+
+.score-period-title {
+    padding-bottom: .625rem;
+    border-bottom: 2px solid #dcc5c9;
+    color: #540918;
+}
+
+.score-component + .score-component {
+    padding-top: .75rem;
+    border-top: 1px solid #e4dcd1;
+}
+
+.score-component-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto .5rem;
+    align-items: center;
+    gap: .75rem;
+    cursor: pointer;
+    list-style: none;
+}
+
+.score-component-heading::-webkit-details-marker {
+    display: none;
+}
+
+.score-component-heading::after {
+    content: '';
+    width: .45rem;
+    height: .45rem;
+    border-right: 2px solid #540918;
+    border-bottom: 2px solid #540918;
+    transform: rotate(45deg);
+}
+
+.score-component[open] > .score-component-heading::after {
+    transform: rotate(225deg);
+}
+
+.score-component-label {
+    display: grid;
+    gap: .125rem;
+    overflow-wrap: anywhere;
+}
+
+.score-component-name {
+    font-weight: 700;
+    color: #1a1420;
+}
+
+.component-summary,
+.score-component-weight {
+    font-size: .8125rem;
+    color: #57534e;
+}
+
+.score-component-weight {
+    padding: .25rem .625rem;
+    border-radius: 1rem;
+    color: #540918;
+    background: #f7edf0;
+    font-weight: 600;
+}
+
+.score-component-body {
+    padding-top: .75rem;
+}
+
+.score-entry {
+    display: flex;
+    align-items: end;
+    gap: .75rem;
+}
+
+.score-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(5.25rem, 6rem));
+    gap: .5rem;
+    flex: 1;
+    min-width: 0;
+}
+
+.score-fields label {
+    min-width: 0;
+    font-size: .8125rem;
+    font-weight: 600;
+    color: #44403c;
+}
+
+.score-fields input {
+    display: block;
+    width: 100%;
+    margin-top: .25rem;
+    padding: .5rem;
+    border: 1px solid #d6d3d1;
+    border-radius: .5rem;
+    font-size: 1rem;
+    font-weight: 500;
+}
+
+.score-fields input:invalid {
+    border-color: #be123c;
+}
+
+.score-actions {
+    display: flex;
+    gap: .25rem;
+    align-items: center;
+}
+
+.score-actions button {
+    padding: .5rem .25rem;
+    color: #9f1239;
+    font-size: .8125rem;
+    font-weight: 600;
+}
+
+.score-actions .remove-row {
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.score-actions .remove-row:disabled {
+    display: none;
+}
+
+.course-panel > summary {
+    cursor: pointer;
+}
+
+@media (min-width: 64rem) {
+    .score-periods {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+    }
+}
+
+@media (max-width: 35rem) {
+    .course-grade-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .course-grade-grid > :first-child {
+        grid-column: 1 / -1;
+    }
+
+    .course-grade-grid > div {
+        padding: .5rem;
+    }
+
+    .course-grade-value {
+        font-size: 1rem;
+        overflow-wrap: anywhere;
+    }
+
+    .score-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .score-name {
+        grid-column: 1 / -1;
+    }
+}

@@ -10,6 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/brand.css">
+    <link rel="stylesheet" href="css/course-scores.css?v=4">
 </head>
 <body class="bg-[#f8f6f2] text-slate-800 font-sans min-h-screen antialiased">
     <header class="bg-maroon-900 text-white h-14 flex items-center justify-between px-4 sm:px-6 shadow-sm">
@@ -19,7 +20,7 @@
         </a>
         <button type="button" id="logoutBtn" class="text-xs font-semibold text-maroon-200 hover:text-white">Logout</button>
     </header>
-    <main class="max-w-4xl mx-auto px-4 py-6 sm:p-8 space-y-6">
+    <main class="course-scores mx-auto px-4 py-6 sm:p-8">
         <button type="button" onclick="window.location.href='student_dashboard.html#grades'" class="inline-flex items-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-bold text-maroon-900 shadow-sm transition hover:border-maroon-800 hover:bg-maroon-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-maroon-700">
             <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
             Back to Calculator
@@ -32,85 +33,84 @@
 
         <div id="courseAlerts" class="space-y-3"></div>
 
-        <section class="rba-panel" aria-labelledby="courseDiagnosticsTitle">
-            <div class="rba-panel-heading">
-                <h2 id="courseDiagnosticsTitle">Component Bottlenecks & Category Comparison</h2>
-                <p>Compare weighted categories and see which scores are pulling down your course standing. Updates as you edit scores.</p>
+        <section class="course-panel" aria-labelledby="courseOverviewTitle">
+            <div class="course-overview-heading">
+                <h2 id="courseOverviewTitle" class="course-section-title">Grade preview</h2>
+                <div class="course-save">
+                    <span id="scoreSaveStatus" class="text-sm text-stone-600" role="status">Saved scores</span>
+                    <button type="submit" form="courseScoresForm" id="saveScoresButton" class="px-5 py-2.5 bg-maroon-900 hover:bg-maroon-800 text-white text-sm font-bold rounded-xl disabled:opacity-50" disabled>Save Scores</button>
+                </div>
             </div>
-            <div id="courseDiagnostics" aria-live="polite">
-                <p class="rba-placeholder">Add score rows to see diagnostics for this course.</p>
+            <div class="course-grade-grid">
+                <div>
+                    <p class="course-grade-label">Overall grade</p>
+                    <p id="courseGradePreview" class="course-grade-value" aria-live="polite"></p>
+                    <p id="coursePercentagePreview" class="text-sm text-stone-600"></p>
+                </div>
+                <div>
+                    <p class="course-grade-label">Midterms <span>· 50%</span></p>
+                    <p id="periodGrade-midterms" class="course-grade-value"></p>
+                    <p id="periodPercentage-midterms" class="text-sm text-stone-600"></p>
+                </div>
+                <div>
+                    <p class="course-grade-label">Finals <span>· 50%</span></p>
+                    <p id="periodGrade-finals" class="course-grade-value"></p>
+                    <p id="periodPercentage-finals" class="text-sm text-stone-600"></p>
+                </div>
             </div>
+            <p id="courseCalculationNote" class="text-sm text-stone-600 mt-3"></p>
         </section>
 
-        <form id="courseScoresForm" class="space-y-5">
-            <div id="scoreComponents" class="space-y-5"></div>
+        <form id="courseScoresForm" novalidate>
+            <div id="scoreComponents" class="score-periods"></div>
         </form>
 
-        <section id="examPredictor" class="bg-white p-5 sm:p-6 rounded-3xl border border-stone-200 shadow-sm space-y-4">
+        <section id="examPredictor" class="course-panel space-y-4">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h2 class="font-bold text-slate-900">Exam predictor</h2>
-                    <p class="text-xs text-stone-500 mt-1">Midterm predictions use Midterm scores only. Final predictions combine completed Midterms (50%) and Finals (50%) to reach your overall course target.</p>
+                    <h2 class="course-section-title">Exam predictor</h2>
+                    <p class="text-sm text-stone-600 mt-1">See what you need on a pending exam to reach your target grade.</p>
                 </div>
                 <a id="predictorTargetLabel" href="student_dashboard.html#grades" class="text-xs font-bold text-maroon-800 hover:underline"></a>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label class="text-xs font-semibold text-stone-600" for="predictorExam">Exam
-                    <select id="predictorExam" class="mt-1 block w-full px-3 py-2.5 rounded-xl border border-stone-300 text-xs text-slate-800 outline-none focus:border-maroon-800"></select>
+                <label class="text-sm font-semibold text-stone-700" for="predictorExam">Exam
+                    <select id="predictorExam" class="mt-1 block w-full px-3 py-2.5 rounded-xl border border-stone-300 text-sm text-slate-800 outline-none focus:border-maroon-800"></select>
                 </label>
-                <label class="text-xs font-semibold text-stone-600" for="predictorMax">Exam max score
-                    <input type="number" id="predictorMax" min="1" max="500" step="1" placeholder="e.g. 100" class="mt-1 block w-full px-3 py-2.5 rounded-xl border border-stone-300 text-xs text-slate-800 outline-none focus:border-maroon-800">
+                <label class="text-sm font-semibold text-stone-700" for="predictorMax">Exam max score
+                    <input type="number" id="predictorMax" min="1" max="500" step="1" placeholder="e.g. 100" class="mt-1 block w-full px-3 py-2.5 rounded-xl border border-stone-300 text-sm text-slate-800 outline-none focus:border-maroon-800">
                 </label>
             </div>
             <div class="bg-stone-50 border border-stone-200 p-4 rounded-2xl space-y-1">
                 <p id="examPredictionResult" class="font-bold text-maroon-900 text-sm" aria-live="polite">Select the examination and enter its maximum score.</p>
-                <p id="examPredictionNote" class="text-xs text-stone-500">Uses the saved target grade. Final predictions require completed Midterms. Predictions are not saved as scores.</p>
+                <p id="examPredictionNote" class="text-sm text-stone-600">Final predictions require completed Midterms.</p>
             </div>
         </section>
 
-        <div class="bg-white p-5 sm:p-6 rounded-3xl border border-stone-200 shadow-sm space-y-4">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-4 border-b border-stone-100">
-                <div>
-                    <p class="text-xs font-semibold text-stone-500">Midterms · 50% of overall grade</p>
-                    <p id="periodGrade-midterms" class="font-bold text-maroon-900 mt-1"></p>
-                    <p id="periodPercentage-midterms" class="text-xs text-stone-500 mt-1"></p>
-                </div>
-                <div>
-                    <p class="text-xs font-semibold text-stone-500">Finals · 50% of overall grade</p>
-                    <p id="periodGrade-finals" class="font-bold text-maroon-900 mt-1"></p>
-                    <p id="periodPercentage-finals" class="text-xs text-stone-500 mt-1"></p>
-                </div>
+        <details class="course-panel">
+            <summary class="course-section-title">Course analysis</summary>
+            <div id="courseDiagnostics" class="mt-4" aria-live="polite">
+                <p class="rba-placeholder">Add scores to see the course analysis.</p>
             </div>
-            <div class="flex items-start justify-between gap-4">
-                <div>
-                    <p class="text-xs font-semibold text-stone-500">Overall course grade preview</p>
-                    <p id="courseGradePreview" class="text-2xl font-extrabold text-maroon-900 mt-1" aria-live="polite"></p>
-                    <p id="coursePercentagePreview" class="text-sm text-stone-500 mt-1"></p>
-                </div>
-                <span id="scoreSaveStatus" class="text-xs text-stone-500">Saved scores</span>
-            </div>
-            <p id="courseCalculationNote" class="text-xs text-stone-500">Each component needs at least one scored entry. Completely blank rows are ignored.</p>
-            <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-stone-100">
-                <a href="student_dashboard.html#grades" class="text-xs font-bold text-stone-600 hover:text-maroon-800">Back to Calculator</a>
-                <button type="submit" form="courseScoresForm" id="saveScoresButton" class="px-5 py-2.5 bg-maroon-900 hover:bg-maroon-800 text-white text-xs font-bold rounded-xl disabled:opacity-50">Save Scores</button>
-            </div>
-        </div>
+        </details>
     </main>
 
     <template id="scoreEntryTemplate">
-        <div class="score-entry flex items-start gap-3">
-            <button type="button" class="remove-row mt-6 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-rose-200 bg-rose-50 text-sm font-bold text-rose-700 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 disabled:cursor-not-allowed disabled:opacity-40" title="Remove entry" aria-label="Remove entry">×</button>
-            <div class="score-fields grid min-w-0 flex-1 grid-cols-2 gap-3 items-end sm:grid-cols-[minmax(0,1fr)_7rem_7rem_auto]">
-            <label class="col-span-2 text-xs font-semibold text-stone-600 sm:col-span-1">Entry name
-                <input type="text" data-field="assessment_title" maxlength="100" class="entry-title mt-1 block w-full px-3 py-2.5 rounded-xl border border-stone-300 text-xs outline-none focus:border-maroon-800">
-            </label>
-            <label class="text-xs font-semibold text-stone-600">Score
-                <input type="number" data-field="raw_score" min="0" max="500" step="1" placeholder="0" class="entry-score mt-1 block w-full px-3 py-2.5 rounded-xl border border-stone-300 text-xs outline-none focus:border-maroon-800">
-            </label>
-            <label class="text-xs font-semibold text-stone-600">Max score
-                <input type="number" data-field="total_items" min="1" max="500" step="1" placeholder="100" class="entry-max mt-1 block w-full px-3 py-2.5 rounded-xl border border-stone-300 text-xs outline-none focus:border-maroon-800">
-            </label>
-            <button type="button" title="Clear score and max score" class="remove-entry col-span-2 justify-self-start text-xs font-semibold text-rose-700 hover:underline py-2.5 sm:col-span-1 sm:justify-self-end">Clear</button>
+        <div class="score-entry">
+            <div class="score-fields">
+                <label class="score-name">Entry name
+                    <input type="text" data-field="assessment_title" maxlength="100" class="entry-title">
+                </label>
+                <label>Score
+                    <input type="number" data-field="raw_score" min="0" max="500" step="1" placeholder="0" class="entry-score">
+                </label>
+                <label>Max score
+                    <input type="number" data-field="total_items" min="1" max="500" step="1" placeholder="100" class="entry-max">
+                </label>
+            </div>
+            <div class="score-actions">
+                <button type="button" class="remove-entry" title="Clear score and max score">Clear</button>
+                <button type="button" class="remove-row">×</button>
             </div>
         </div>
     </template>
@@ -118,7 +118,7 @@
     <script src="js/config.js"></script>
     <script src="js/api.js"></script>
     <script src="js/protected-page.js"></script>
-    <script src="js/course-scores.js?v=20261211-17"></script>
+    <script src="js/course-scores.js?v=20261211-20"></script>
     <script type="module" src="js/rba/course-scores.js?v=20261121-1"></script>
 </body>
 </html>
