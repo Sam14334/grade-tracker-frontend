@@ -2,10 +2,13 @@
 function switchTab(tab) {
     const loginSection = document.getElementById('loginSection');
     const registerForm = document.getElementById('registerForm');
+    const forgotSection = document.getElementById('forgotPasswordSection');
     const mainNavTabs = document.getElementById('mainNavTabs');
 
     hideAlert();
+    clearResetResendTimer();
     mainNavTabs.classList.remove('hidden');
+    if (forgotSection) forgotSection.classList.add('hidden');
 
     if (tab === 'login') {
         loginSection.classList.remove('hidden');
@@ -17,6 +20,162 @@ function switchTab(tab) {
         loginSection.classList.add('hidden');
         document.getElementById('registerTabBtn').className = "flex-1 py-2.5 text-xs sm:text-sm font-bold rounded-2xl transition-all text-maroon-800 bg-white shadow-sm flex items-center justify-center gap-2 cursor-pointer";
         document.getElementById('loginTabBtn').className = "flex-1 py-2.5 text-xs sm:text-sm font-semibold rounded-2xl transition-all text-slate-500 hover:text-slate-800 flex items-center justify-center gap-2 cursor-pointer";
+    }
+}
+
+let resetResendTimer = null;
+
+function clearResetResendTimer() {
+    if (resetResendTimer) {
+        clearInterval(resetResendTimer);
+        resetResendTimer = null;
+    }
+    const resendBtn = document.getElementById('resendResetBtn');
+    if (resendBtn) {
+        resendBtn.disabled = false;
+        resendBtn.textContent = 'Resend Code';
+    }
+}
+
+function startResetResendCooldown(seconds) {
+    const resendBtn = document.getElementById('resendResetBtn');
+    if (!resendBtn) return;
+
+    clearResetResendTimer();
+
+    let remaining = Math.max(1, parseInt(seconds, 10));
+    resendBtn.disabled = true;
+    resendBtn.textContent = `Resend in ${remaining}s`;
+
+    resetResendTimer = setInterval(() => {
+        remaining--;
+        if (remaining <= 0) {
+            clearResetResendTimer();
+        } else {
+            resendBtn.textContent = `Resend in ${remaining}s`;
+        }
+    }, 1000);
+}
+
+function openForgotPassword() {
+    hideAlert();
+    clearResetResendTimer();
+    document.getElementById('mainNavTabs').classList.add('hidden');
+    document.getElementById('loginSection').classList.add('hidden');
+    document.getElementById('registerForm').classList.add('hidden');
+    document.getElementById('forgotPasswordSection').classList.remove('hidden');
+    document.getElementById('forgotRequestForm').classList.remove('hidden');
+    document.getElementById('forgotResetForm').classList.add('hidden');
+    document.getElementById('forgotSubtitle').textContent =
+        "Enter your registered PUP email and we'll send a 6-digit confirmation code.";
+
+    const loginEmail = document.getElementById('loginEmail').value.trim();
+    const forgotEmail = document.getElementById('forgotEmail');
+    if (loginEmail && !forgotEmail.value) {
+        forgotEmail.value = loginEmail;
+    }
+    forgotEmail.focus();
+}
+
+function showForgotResetStep(email, cooldownSeconds = 60) {
+    document.getElementById('forgotRequestForm').classList.add('hidden');
+    document.getElementById('forgotResetForm').classList.remove('hidden');
+    document.getElementById('forgotSubtitle').textContent =
+        'Enter the 6-digit code sent to your email and choose a new password.';
+    document.getElementById('resetEmailDisplay').textContent = email;
+    document.getElementById('resetOtpCode').value = '';
+    document.getElementById('resetNewPassword').value = '';
+    document.getElementById('resetConfirmPassword').value = '';
+    document.getElementById('resetOtpCode').focus();
+    startResetResendCooldown(cooldownSeconds);
+}
+
+function isOfficialPupEmailAddress(email) {
+    const parts = email.split('@');
+    if (parts.length !== 2 || !parts[0] || !parts[1]) return false;
+    return parts[1] === 'iskolarngbayan.pup.edu.ph' || parts[1] === 'pup.edu.ph';
+}
+
+async function submitForgotRequest(event) {
+    event.preventDefault();
+    const email = document.getElementById('forgotEmail').value.trim().toLowerCase();
+    if (!isOfficialPupEmailAddress(email)) {
+        showAlert('Please enter an official @iskolarngbayan.pup.edu.ph or @pup.edu.ph email address.', 'error');
+        return;
+    }
+
+    const button = document.getElementById('forgotRequestSubmitBtn');
+    const originalHtml = button.innerHTML;
+    button.disabled = true;
+    button.textContent = 'Sending code...';
+
+    try {
+        const data = await API.post('/auth/forgot-password', { email });
+        showForgotResetStep(data.email || email, data.cooldown || 60);
+        showAlert(data.message || 'A 6-digit confirmation code has been sent to your email.', 'success');
+    } catch (error) {
+        showAlert(error.message || 'Could not send reset code.', 'error');
+    } finally {
+        button.disabled = false;
+        button.innerHTML = originalHtml;
+    }
+}
+
+async function submitResetPassword(event) {
+    event.preventDefault();
+    const otp = document.getElementById('resetOtpCode').value.trim();
+    const password = document.getElementById('resetNewPassword').value;
+    const confirmPassword = document.getElementById('resetConfirmPassword').value;
+
+    if (!/^\d{6}$/.test(otp)) {
+        showAlert('Please enter all 6 digits of the confirmation code.', 'error');
+        return;
+    }
+    if (password.length < 6) {
+        showAlert('Password must be at least 6 characters long.', 'error');
+        return;
+    }
+    if (password !== confirmPassword) {
+        showAlert('Passwords do not match. Please try again.', 'error');
+        return;
+    }
+
+    const button = document.getElementById('forgotResetSubmitBtn');
+    const originalHtml = button.innerHTML;
+    button.disabled = true;
+    button.textContent = 'Resetting password...';
+
+    try {
+        const data = await API.post('/auth/reset-password', { otp, password, confirmPassword });
+        const resetEmail = data.email || document.getElementById('resetEmailDisplay').textContent.trim();
+        switchTab('login');
+        if (resetEmail) {
+            document.getElementById('loginEmail').value = resetEmail;
+            selectRole(resetEmail.endsWith('@pup.edu.ph') ? 'professor' : 'student');
+        }
+        document.getElementById('loginPassword').value = '';
+        showAlert(data.message || 'Password reset successfully! You can now log in.', 'success');
+    } catch (error) {
+        if (error.data && error.data.locked) {
+            openForgotPassword();
+        }
+        showAlert(error.message || 'Could not reset password.', 'error');
+    } finally {
+        button.disabled = false;
+        button.innerHTML = originalHtml;
+    }
+}
+
+async function resendResetCode() {
+    try {
+        const data = await API.post('/auth/resend-reset-otp', {});
+        showAlert(data.message || 'A new confirmation code has been sent to your email.', 'success');
+        startResetResendCooldown(data.cooldown || 60);
+    } catch (error) {
+        showAlert(error.message || 'Failed to resend code.', 'error');
+        if (error.data && error.data.retry_after) {
+            startResetResendCooldown(error.data.retry_after);
+        }
     }
 }
 
@@ -252,8 +411,12 @@ async function redirectSignedInUser() {
 document.addEventListener("DOMContentLoaded", () => {
     const loginForm = document.getElementById('loginForm');
     const registerForm = document.getElementById('registerForm');
+    const forgotRequestForm = document.getElementById('forgotRequestForm');
+    const forgotResetForm = document.getElementById('forgotResetForm');
     loginForm.addEventListener('submit', submitLogin);
     registerForm.addEventListener('submit', submitRegister);
+    if (forgotRequestForm) forgotRequestForm.addEventListener('submit', submitForgotRequest);
+    if (forgotResetForm) forgotResetForm.addEventListener('submit', submitResetPassword);
 
     const rememberedEmail = getCookie('remembered_email');
     if (rememberedEmail) {
